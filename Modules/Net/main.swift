@@ -198,10 +198,9 @@ public class Network: Module {
             self?.usageReader?.requestWiFiLocationAuthorization()
         }
         self.processReader = ProcessReader(.network) { [weak self] value in
-            if let list = value {
-                self?.popupView.processCallback(list)
-                self?.previewView.processCallback(list)
-            }
+            guard let self, self.processReader != nil, let list = value else { return }
+            self.popupView.processCallback(list)
+            self.previewView.processCallback(list)
         }
         self.connectivityReader = ConnectivityReader(.network) { [weak self] value in
             self?.connectivityCallback(value)
