@@ -28,11 +28,19 @@ public struct version_s {
 }
 
 internal struct Version {
-    var major: Int = 0
-    var minor: Int = 0
-    var patch: Int = 0
+    let number: (major: Int, minor: Int, patch: Int)
+    let beta: Int?
     
-    var beta: Int? = nil
+    init(_ value: String) {
+        let parts = value.replacingOccurrences(of: "v", with: "").condenseWhitespace().components(separatedBy: "-")
+        let numbers = parts[0].split(separator: ".").map { Int($0) ?? 0 }
+        self.number = (
+            numbers.first ?? 0,
+            numbers.indices.contains(1) ? numbers[1] : 0,
+            numbers.indices.contains(2) ? numbers[2] : 0
+        )
+        self.beta = parts.dropFirst().last.map { Int($0.replacingOccurrences(of: "beta", with: "")) ?? 0 }
+    }
 }
 
 public class Updater {
