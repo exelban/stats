@@ -51,7 +51,7 @@ internal class Popup: PopupWrapper {
     private var settingsLoaded: Bool = false
     
     private var numberOfProcesses: Int {
-        Store.shared.int(key: "\(self.title)_processes", defaultValue: 8)
+        Store.shared.int(key: "\(self.title)_processes", defaultValue: 5)
     }
     private var processesHeight: CGFloat {
         (22*CGFloat(self.numberOfProcesses)) + (self.numberOfProcesses == 0 ? 0 : Constants.Popup.separatorHeight + 22)

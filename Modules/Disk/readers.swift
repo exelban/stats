@@ -435,7 +435,7 @@ public class ProcessReader: Reader<[Disk_process]> {
     }
     
     public override func read() {
-        guard self.numberOfProcesses != 0, let output = runProcess(path: "/bin/ps", args: ["-Aceo pid,args", "-r"]) else { return }
+        guard self.numberOfProcesses != 0, let output = runProcess(path: "/bin/ps", args: ["-Aceo pid,comm", "-r"]) else { return }
         
         var snapshot = self.list
         var processes: [Disk_process] = []
@@ -443,7 +443,7 @@ public class ProcessReader: Reader<[Disk_process]> {
             let str = line.trimmingCharacters(in: .whitespaces)
             let pidFind = str.findAndCrop(pattern: "^\\d+")
             guard let pid = Int32(pidFind.cropped) else { return }
-            let name = pidFind.remain.findAndCrop(pattern: "^[^ ]+").cropped
+            let name = pidFind.remain
             
             var usage = rusage_info_current()
             let result = withUnsafeMutablePointer(to: &usage) {
