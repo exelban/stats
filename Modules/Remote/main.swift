@@ -40,11 +40,32 @@ public struct RemoteMachine: Codable {
         if let name = os.name, let version = os.version { return "\(name) \(version)" }
         return os.name ?? ""
     }
+    
+    internal func rootDiskID(in modules: RemoteModules?) -> String? {
+        let platform = self.details?.system?.platform?.lowercased()
+        let windows = platform == "windows" || platform == nil
+        let hardware = self.details?.hardware?.disk
+        let startupID = platform == "macos" && hardware?.count == 1 ? hardware?.first?.id : nil
+        return modules?.rootDiskID(windows: windows)
+            ?? self.modules?.rootDiskID(windows: windows)
+            ?? hardware?.first(where: { $0.name == "/" })?.id
+            ?? startupID
+    }
+    
+    internal func diskUsage(in modules: RemoteModules?) -> Double? {
+        guard let disks = modules?.disk ?? self.modules?.disk else { return nil }
+        if let id = self.rootDiskID(in: modules), let usage = disks[id]?.usage {
+            return usage
+        }
+        return disks.keys.sorted().lazy.compactMap { disks[$0]?.usage }.first
+    }
 }
 
 public struct RemoteModules: Codable {
     public let cpu: [String: RemoteCPUModule]?
+    public let gpu: [String: RemoteGPUModule]?
     public let ram: RemoteRAMModule?
+    public let disk: [String: RemoteDiskModule]?
     
     public var cpuUsage: Double? {
         guard let cpu = self.cpu else { return nil }
@@ -57,10 +78,28 @@ public struct RemoteModules: Codable {
         guard let ram = self.ram, ram.total > 0 else { return nil }
         return ram.used / ram.total
     }
+    
+    public var gpuUsage: Double? {
+        self.gpu?.values.compactMap { $0.utilization }.filter { (0...1).contains($0) }.max()
+    }
+    
+    fileprivate func rootDiskID(windows: Bool) -> String? {
+        guard let disks = self.disk else { return nil }
+        func isRoot(_ path: String) -> Bool {
+            path == "/" || path == "/dev/root" || (windows && ["c:", "c:\\", "c:/"].contains(path.lowercased()))
+        }
+        if let id = disks.keys.first(where: isRoot) { return id }
+        let mounted = disks.filter { $0.value.mountPaths?.contains(where: isRoot) == true }
+        return mounted.count == 1 ? mounted.first?.key : nil
+    }
 }
 
 public struct RemoteCPUModule: Codable {
     public let usage: Double?
+}
+
+public struct RemoteGPUModule: Codable {
+    public let utilization: Double?
 }
 
 public struct RemoteRAMModule: Codable {
@@ -68,9 +107,28 @@ public struct RemoteRAMModule: Codable {
     public let used: Double
 }
 
+public struct RemoteDiskModule: Codable {
+    public let mountPaths: [String]?
+    public let total: Double?
+    public let used: Double?
+    public let free: Double?
+    
+    fileprivate var usage: Double? {
+        guard let total = self.total, total > 0, let used = self.used ?? self.free.map({ total - $0 }),
+              (0...total).contains(used) else { return nil }
+        return used / total
+    }
+}
+
 internal struct RemotePreview: Decodable {
     var cpu: String?
     var ram: String?
+}
+
+internal struct RemoteMachineUpdate: Decodable {
+    let machineID: String
+    let preview: RemotePreview?
+    let modules: RemoteModules?
 }
 
 public struct RemoteGroup: Codable {
@@ -82,6 +140,16 @@ public struct RemoteGroup: Codable {
 
 public struct RemoteMachineDetails: Codable {
     public let system: RemoteMachineSystem?
+    fileprivate let hardware: Hardware?
+    
+    fileprivate struct Hardware: Codable {
+        let disk: [Disk]?
+    }
+    
+    fileprivate struct Disk: Codable {
+        let id: String?
+        let name: String?
+    }
 }
 
 public struct RemoteMachineSystem: Codable {
@@ -188,7 +256,7 @@ public class Remote: Module {
             guard let self else { return }
             self.callback(self.dataReader?.value)
         }
-        self.popupView.loadCallback = { [weak self] in self?.dataReader?.loadDetails(refreshGroups: true) }
+        self.popupView.loadCallback = { [weak self] refreshMachines in self?.dataReader?.loadDetails(refreshGroups: true, refreshMachines: refreshMachines) }
         self.settingsView.loadCallback = { [weak self] in self?.dataReader?.loadDetails(refreshGroups: true) }
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
@@ -447,41 +515,36 @@ public class RemoteEventStream: NSObject, URLSessionDataDelegate {
 }
 
 internal final class RemoteMachineStream: RemoteEventStream {
-    private struct Update: Decodable {
-        let machineID: String
-        let preview: RemotePreview?
-    }
-    
     private enum FrameKey: String, CodingKey {
         case snapshot
     }
     
     private enum Frame: Decodable {
-        case snapshot([Update])
-        case update(Update)
+        case snapshot([RemoteMachineUpdate])
+        case update(RemoteMachineUpdate)
         
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: FrameKey.self)
-            if let updates = try container.decodeIfPresent([Update].self, forKey: .snapshot) {
+            if let updates = try container.decodeIfPresent([RemoteMachineUpdate].self, forKey: .snapshot) {
                 self = .snapshot(updates)
             } else {
-                self = .update(try Update(from: decoder))
+                self = .update(try RemoteMachineUpdate(from: decoder))
             }
         }
     }
     
     internal static let maxMachines = 100
     
-    internal init(machineIDs: [String], onUpdate: @escaping (String, RemotePreview, Bool) -> Void) {
-        let path = "/v1/machine/sse?machineIDs=" + machineIDs.joined(separator: ",")
+    internal init(machineIDs: [String], onUpdate: @escaping (RemoteMachineUpdate, Bool) -> Void) {
+        let path = "/v1/machine/sse?machineIDs=" + machineIDs.joined(separator: ",") + "&view=fleet"
         super.init(path: path) { _, data in
             switch try JSONDecoder().decode(Frame.self, from: data) {
             case .snapshot(let snapshot):
                 for update in snapshot {
-                    if let preview = update.preview { onUpdate(update.machineID, preview, true) }
+                    onUpdate(update, true)
                 }
             case .update(let update):
-                if let preview = update.preview { onUpdate(update.machineID, preview, false) }
+                if update.preview != nil || update.modules != nil { onUpdate(update, false) }
             }
         }
     }

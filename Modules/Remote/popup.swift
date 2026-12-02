@@ -46,9 +46,9 @@ internal enum RemoteItem {
 }
 
 internal class Popup: PopupWrapper {
-    internal var loadCallback: (() -> Void)?
+    internal var loadCallback: ((_ refreshMachines: Bool) -> Void)?
     private var checkedAt: [String: String] = [:]
-    private var metrics: [String: RemotePreview] = [:]
+    private var metrics: [String: RemoteMachineUpdate] = [:]
     private var hostHistory: [String: GridChartData] = [:]
     private var loginPrompt: EmptyView? = nil
     
@@ -119,7 +119,7 @@ internal class Popup: PopupWrapper {
         } else {
             self.loginPrompt?.removeFromSuperview()
             self.addArrangedSubview(self.groups)
-            if self.visible { self.loadCallback?() }
+            if self.visible { self.loadCallback?(false) }
             self.syncStreams()
         }
         self.recalculateHeight()
@@ -129,7 +129,7 @@ internal class Popup: PopupWrapper {
         super.appear()
         guard !self.visible else { return }
         self.visible = true
-        self.loadCallback?()
+        self.loadCallback?(false)
         self.syncStreams()
     }
     
@@ -152,8 +152,8 @@ internal class Popup: PopupWrapper {
         }
         
         for batch in batches where self.streams[batch] == nil {
-            let stream = RemoteMachineStream(machineIDs: batch) { [weak self] id, preview, snapshot in
-                self?.apply(preview, for: id, snapshot: snapshot)
+            let stream = RemoteMachineStream(machineIDs: batch) { [weak self] update, snapshot in
+                self?.apply(update, snapshot: snapshot)
             }
             self.streams[batch] = stream
             stream.start()
@@ -165,12 +165,18 @@ internal class Popup: PopupWrapper {
         self.streams.removeAll()
     }
     
-    private func apply(_ preview: RemotePreview, for id: String, snapshot: Bool) {
-        let previous = snapshot ? nil : self.metrics[id]
-        let merged = RemotePreview(cpu: preview.cpu ?? previous?.cpu, ram: preview.ram ?? previous?.ram)
-        self.metrics[id] = merged
+    private func apply(_ update: RemoteMachineUpdate, snapshot: Bool) {
+        let previous = snapshot ? nil : self.metrics[update.machineID]
+        if let disks = update.modules?.disk, !disks.isEmpty, disks.keys != previous?.modules?.disk?.keys,
+           let machine = self.snapshot?.machines.first(where: { $0.id == update.machineID }),
+           disks.keys != machine.modules?.disk?.keys || machine.rootDiskID(in: update.modules) == nil {
+            self.loadCallback?(true)
+        }
+        let preview = RemotePreview(cpu: update.preview?.cpu ?? previous?.preview?.cpu, ram: update.preview?.ram ?? previous?.preview?.ram)
+        let merged = RemoteMachineUpdate(machineID: update.machineID, preview: preview, modules: update.modules ?? previous?.modules)
+        self.metrics[update.machineID] = merged
         for group in self.groups.arrangedSubviews.compactMap({ $0 as? GroupView }) {
-            if let row = group.machineRow(id) {
+            if let row = group.machineRow(update.machineID) {
                 row.updateMetrics(merged)
                 break
             }
@@ -360,7 +366,7 @@ private class GroupView: NSStackView {
         self.chevron.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
     }
     
-    public func update(title: String?, machines: [RemoteMachine], hosts: [RemoteHost], history: [String: GridChartData], metrics: [String: RemotePreview]) {
+    public func update(title: String?, machines: [RemoteMachine], hosts: [RemoteHost], history: [String: GridChartData], metrics: [String: RemoteMachineUpdate]) {
         if let titleLabel, let title { titleLabel.stringValue = title }
         self.statusDot.setColor(self.aggregateColor(machines: machines, hosts: hosts))
         
@@ -410,27 +416,33 @@ private class GroupView: NSStackView {
 }
 
 private class RemoteItemView: NSStackView {
-    public let id: String
+    private var item: RemoteItem
+    public var id: String { self.item.id }
     
     private let dot = DotView(color: .tertiaryLabelColor)
     private var labelField: LabelField = LabelField()
     
-    private let cpuLabel = TextView()
-    private let cpuBar = BarChartView(horizontal: true)
-    private let ramLabel = TextView()
-    private let ramBar = BarChartView(horizontal: true)
+    private lazy var cpu = RemoteUsageView(symbol: "cpu", title: localizedString("CPU"))
+    private lazy var ram = RemoteUsageView(symbol: "memorychip", title: localizedString("RAM"), zones: (0.8, 0.95))
+    private lazy var gpu = RemoteUsageView(symbol: "tv", title: localizedString("GPU"))
+    private lazy var disk = RemoteUsageView(symbol: "internaldrive", title: localizedString("Disk"))
     
     private let grid: GridChartView
     
     private let separator = RemoteSeparator()
+    private let rowHeight: CGFloat
     private var heightConstraint: NSLayoutConstraint?
     
     public init(_ item: RemoteItem, history: GridChartData? = nil) {
         self.grid = GridChartView(grid: (24, 1), history: history)
-        self.id = item.id
+        self.item = item
+        switch item {
+        case .machine: self.rowHeight = 71
+        case .host:    self.rowHeight = 53
+        }
         
-        super.init(frame: NSRect(x: 0, y: 0, width: Constants.Popup.width, height: 53))
-        let height = self.heightAnchor.constraint(equalToConstant: 53)
+        super.init(frame: NSRect(x: 0, y: 0, width: Constants.Popup.width, height: self.rowHeight))
+        let height = self.heightAnchor.constraint(equalToConstant: self.rowHeight)
         height.priority = NSLayoutConstraint.Priority(999)
         height.isActive = true
         self.heightConstraint = height
@@ -476,54 +488,14 @@ private class RemoteItemView: NSStackView {
     }
     
     private func machineStats() -> NSView {
-        let view: NSStackView = NSStackView()
-        view.spacing = Constants.Popup.margins
-        view.orientation = .horizontal
-        view.alignment = .centerY
-        view.distribution = .fillEqually
-        view.translatesAutoresizingMaskIntoConstraints = false
-        view.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
-        
-        let cpuIcon = NSImageView()
-        cpuIcon.image = NSImage(systemSymbolName: "cpu", accessibilityDescription: localizedString("CPU"))
-        cpuIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
-        cpuIcon.contentTintColor = .secondaryLabelColor
-        cpuIcon.toolTip = localizedString("CPU")
-        
-        self.cpuLabel.font = NSFont.systemFont(ofSize: 10, weight: .regular)
-        self.cpuLabel.textColor = .secondaryLabelColor
-        self.cpuLabel.setContentHuggingPriority(.required, for: .horizontal)
-        
-        let ramIcon = NSImageView()
-        ramIcon.image = NSImage(systemSymbolName: "memorychip", accessibilityDescription: localizedString("RAM"))
-        ramIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
-        ramIcon.contentTintColor = .secondaryLabelColor
-        ramIcon.toolTip = localizedString("RAM")
-        
-        self.ramLabel.font = NSFont.systemFont(ofSize: 10, weight: .regular)
-        self.ramLabel.textColor = .secondaryLabelColor
-        self.ramLabel.setContentHuggingPriority(.required, for: .horizontal)
-        
-        [self.cpuBar, self.ramBar].forEach {
-            let height = $0.heightAnchor.constraint(equalToConstant: 4)
-            height.priority = .defaultHigh
-            height.isActive = true
-            $0.widthAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
-        }
-        
-        let cpuGroup = NSStackView(views: [cpuIcon, self.cpuLabel, self.cpuBar])
-        cpuGroup.orientation = .horizontal
-        cpuGroup.alignment = .centerY
-        cpuGroup.spacing = 0
-        
-        let ramGroup = NSStackView(views: [ramIcon, self.ramLabel, self.ramBar])
-        ramGroup.orientation = .horizontal
-        ramGroup.alignment = .centerY
-        ramGroup.spacing = 0
-        
-        view.addArrangedSubview(cpuGroup)
-        view.addArrangedSubview(ramGroup)
-        
+        let view = NSGridView(views: [[self.cpu, self.ram], [self.gpu, self.disk]])
+        view.columnSpacing = Constants.Popup.margins
+        view.rowSpacing = 4
+        view.row(at: 0).topPadding = Constants.Popup.margins
+        view.row(at: 1).bottomPadding = Constants.Popup.margins
+        view.xPlacement = .fill
+        view.yPlacement = .center
+        self.cpu.widthAnchor.constraint(equalTo: self.ram.widthAnchor).isActive = true
         return view
     }
     
@@ -543,47 +515,88 @@ private class RemoteItemView: NSStackView {
         return view
     }
     
-    public func update(_ item: RemoteItem, metrics: [String: RemotePreview]) {
+    public func update(_ item: RemoteItem, metrics: [String: RemoteMachineUpdate]) {
+        self.item = item
         self.grid.historyUpdated()
         self.labelField.stringValue = item.name
         
         switch item {
         case .machine(let machine):
             self.dot.setColor(machine.online ? .systemGreen : .systemRed)
-            if let preview = metrics[machine.id] {
-                self.updateMetrics(preview)
-                return
-            }
-            
-            if let cpu = machine.modules?.cpuUsage {
-                self.cpuLabel.stringValue = "\(Int(cpu.rounded(toPlaces: 2) * 100))%"
-                self.cpuBar.setValue(ColorValue(cpu))
-            } else {
-                self.cpuLabel.stringValue = "—"
-                self.cpuBar.setValue(ColorValue(0))
-            }
-            if let ram = machine.modules?.ramUsage {
-                self.ramLabel.stringValue = "\(Int(ram.rounded(toPlaces: 2) * 100))%"
-                self.ramBar.setValue(ColorValue(ram))
-            } else {
-                self.ramLabel.stringValue = "—"
-                self.ramBar.setValue(ColorValue(0))
-            }
+            self.updateMetrics(metrics[machine.id])
         case .host(let host):
             self.dot.setColor(host.color)
         }
     }
     
-    fileprivate func updateMetrics(_ preview: RemotePreview) {
-        self.cpuLabel.stringValue = preview.cpu ?? "—"
-        self.ramLabel.stringValue = preview.ram ?? "—"
-        self.cpuBar.setValue(ColorValue((Double(preview.cpu?.dropLast() ?? "") ?? 0) / 100))
-        self.ramBar.setValue(ColorValue((Double(preview.ram?.dropLast() ?? "") ?? 0) / 100))
+    fileprivate func updateMetrics(_ update: RemoteMachineUpdate?) {
+        guard case .machine(let machine) = self.item else { return }
+        let modules = update?.modules ?? machine.modules
+        self.cpu.update(modules?.cpuUsage, preview: update?.preview?.cpu)
+        self.ram.update(modules?.ramUsage, preview: update?.preview?.ram)
+        let gpu = modules?.gpuUsage
+        self.gpu.isHidden = gpu == nil
+        self.gpu.update(gpu)
+        self.disk.update(machine.diskUsage(in: modules))
     }
     
     public func setLast(_ isLast: Bool) {
         self.separator.isHidden = isLast
-        self.heightConstraint?.constant = 53 + (isLast ? 0 : 1)
+        self.heightConstraint?.constant = self.rowHeight + (isLast ? 0 : 1)
+    }
+}
+
+private class RemoteUsageView: NSStackView {
+    private let zones: colorZones
+    private let label = TextView()
+    private let bar = BarChartView(horizontal: true)
+    
+    public init(symbol: String, title: String, zones: colorZones = (0.6, 0.8)) {
+        self.zones = zones
+        super.init(frame: .zero)
+        
+        self.orientation = .horizontal
+        self.distribution = .fill
+        self.alignment = .centerY
+        self.spacing = 0
+        
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
+        icon.contentTintColor = .secondaryLabelColor
+        self.toolTip = title
+        
+        self.label.usesSingleLineMode = true
+        self.label.font = NSFont.systemFont(ofSize: 10, weight: .regular)
+        self.label.textColor = .secondaryLabelColor
+        self.label.setContentHuggingPriority(.required, for: .horizontal)
+        
+        let height = self.bar.heightAnchor.constraint(equalToConstant: 4)
+        height.priority = .defaultHigh
+        height.isActive = true
+        self.bar.widthAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
+        
+        self.addArrangedSubview(icon)
+        self.addArrangedSubview(self.label)
+        self.addArrangedSubview(self.bar)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    public func update(_ usage: Double?, preview: String? = nil) {
+        let value = preview.flatMap { Double($0.dropLast()) }.map { $0 / 100 } ?? usage
+        if let value, (0...1).contains(value) {
+            let color = value.usageColor(zones: self.zones)
+            self.label.stringValue = "\(Int((value * 100).rounded()))%"
+            self.label.textColor = value > self.zones.red ? color : .secondaryLabelColor
+            self.bar.setValue(ColorValue(value, color: color))
+        } else {
+            self.label.stringValue = "—"
+            self.label.textColor = .secondaryLabelColor
+            self.bar.setValue(ColorValue(0))
+        }
     }
 }
 

@@ -68,7 +68,7 @@ public final class DataReader: Reader<RemoteSnapshot> {
             let overview = try decoder.decode(Overview.self, from: data)
             let ids = Set(overview.machines.map { $0.id })
             self.machineDetails = self.machineDetails?.filter { ids.contains($0.key) }
-            self.loadDetails()
+            self.loadDetails(refreshMachines: ids.contains { self.machineDetails?[$0] == nil })
             self.publish(RemoteSnapshot(machines: overview.machines.map(self.withDetails), hosts: overview.hosts, groups: self.groups ?? []))
             return
         }
@@ -77,6 +77,7 @@ public final class DataReader: Reader<RemoteSnapshot> {
         switch event {
         case "machine.updated":
             let machine = try decoder.decode(RemoteMachine.self, from: data)
+            if self.machineDetails?[machine.id] == nil { self.loadDetails(refreshMachines: true) }
             snapshot.machines.removeAll { $0.id == machine.id }
             snapshot.machines.append(self.withDetails(machine))
         case "host.updated":
@@ -106,10 +107,10 @@ public final class DataReader: Reader<RemoteSnapshot> {
                              lastSeenTS: details.lastSeenTS, details: details.details, modules: details.modules)
     }
     
-    internal func loadDetails(refreshGroups: Bool = false) {
+    internal func loadDetails(refreshGroups: Bool = false, refreshMachines: Bool = false) {
         guard SystemStats.shared.isAuthorized, self.detailsTask == nil else { return }
         let loadGroups = self.groups == nil || (refreshGroups && Date().timeIntervalSince(self.lastGroupRequest) >= 3600)
-        let loadMachines = !self.active || self.machineDetails == nil
+        let loadMachines = !self.active || self.machineDetails == nil || refreshMachines || loadGroups
         guard loadGroups || loadMachines else { return }
         if loadGroups { self.lastGroupRequest = Date() }
         self.detailsTask = Task { @MainActor in
