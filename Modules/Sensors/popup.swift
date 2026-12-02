@@ -38,6 +38,7 @@ internal class Popup: PopupWrapper {
         self.orientation = .vertical
         self.spacing = 0
         self.translatesAutoresizingMaskIntoConstraints = false
+        self.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
         
         self.settingsView.orientation = .vertical
         self.settingsView.spacing = Constants.Settings.margin
@@ -102,7 +103,7 @@ internal class Popup: PopupWrapper {
             if let view = self.fanViews[fan.key] {
                 if !reload { view.fan = fan }
             } else {
-                self.fanViews[fan.key] = FanView(fan, width: self.frame.width) {}
+                self.fanViews[fan.key] = FanView(fan, width: Constants.Popup.width) {}
             }
         }
         guard self.contentLoaded else { return }
@@ -131,7 +132,7 @@ internal class Popup: PopupWrapper {
             fans.forEach { (f: Sensor_p) in
                 if let fan = f as? Fan {
                     if f.isComputed {
-                        let sensor = FanSpeedView(fan, width: self.frame.width, format: self.fanValueState)
+                        let sensor = FanSpeedView(fan, width: Constants.Popup.width, format: self.fanValueState)
                         self.list[fan.key] = sensor
                         container.addArrangedSubview(sensor)
                     } else {
@@ -169,12 +170,12 @@ internal class Popup: PopupWrapper {
             filtered = filtered.filter{ $0.popupState }
             if filtered.isEmpty { return }
             
-            self.addArrangedSubview(separatorView(localizedString(typ.rawValue), width: self.frame.width))
+            self.addArrangedSubview(separatorView(localizedString(typ.rawValue), width: Constants.Popup.width))
             groups.forEach { (group: SensorGroup) in
                 filtered.filter{ $0.group == group }.forEach { (s: Sensor_p) in
                     let history = self.chartHistory[s.key] ?? LineChartData(capacity: 120)
                     self.chartHistory[s.key] = history
-                    let sensor = SensorView(s, width: self.frame.width, history: history) { [weak self] in
+                    let sensor = SensorView(s, width: Constants.Popup.width, history: history) { [weak self] in
                         self?.resizeToFitContent()
                     }
                     self.addArrangedSubview(sensor)
