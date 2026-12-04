@@ -39,6 +39,12 @@ internal class Popup: PopupWrapper {
     private weak var chart: NetworkChartView?
     private let activityHistory = NetworkChartData(capacity: 180)
     
+    private weak var details: DetailsView?
+    private var detailsState: Bool {
+        get { Store.shared.bool(key: "\(self.title)_details", defaultValue: false) }
+        set { Store.shared.set(key: "\(self.title)_details", value: newValue) }
+    }
+    
     private weak var disks: NSStackView?
     private var diskViews: [DiskView] {
         self.disks?.arrangedSubviews.compactMap { $0 as? DiskView } ?? []
@@ -85,6 +91,7 @@ internal class Popup: PopupWrapper {
     public override func loadContent() {
         self.addSection(self.initDashboard())
         self.addSection(self.initChart())
+        self.addSection(self.initDetails())
         self.addSection(self.initDisks())
         self.addSection(self.initProcesses())
         if let capacity = self.capacity { self.capacityCallback(capacity, mainDiskID: self.mainDiskID) }
@@ -100,6 +107,7 @@ internal class Popup: PopupWrapper {
     
     public override func appear() {
         self.replay(self.processesCache, render: self.renderProcesses)
+        self.details?.appear()
         self.diskViews.forEach { $0.appear() }
     }
     
@@ -181,6 +189,33 @@ internal class Popup: PopupWrapper {
         return view
     }
     
+    private func initDetails() -> NSView {
+        let view = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 0))
+        view.orientation = .vertical
+        view.spacing = 0
+        view.isHidden = true
+        
+        view.addArrangedSubview(SeparatorView(
+            label: localizedString("Details"),
+            button: PopupButton(toolTip: localizedString("Disk details"), state: self.detailsState) { [weak self] in
+                guard let self else { return }
+                self.detailsState.toggle()
+                self.details?.setExpanded(self.detailsState)
+                self.resizeToFitContent()
+            }
+        ))
+        
+        let details = DetailsView(width: self.frame.width)
+        details.setExpanded(self.detailsState)
+        if let id = self.mainDiskID {
+            details.update(smart: self.smartValues[id])
+        }
+        view.addArrangedSubview(details)
+        self.details = details
+        
+        return view
+    }
+    
     private func initDisks() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
@@ -221,6 +256,7 @@ internal class Popup: PopupWrapper {
             self.mainDiskID = mainDiskID
             self.activityHistory.clear()
             self.chart?.historyUpdated()
+            self.details?.update(smart: mainDiskID.flatMap { self.smartValues[$0] })
         }
         self.capacity = value
         let keys = Set(value.array.map { $0.uuid })
@@ -231,7 +267,12 @@ internal class Popup: PopupWrapper {
         guard self.contentLoaded, let disks = self.disks else { return }
         
         self.chart?.superview?.isHidden = mainDiskID == nil
-        let mainDisk = value.first(where: { $0.uuid == mainDiskID && $0.size > 0 && $0.free >= 0 })
+        let selectedDisk = value.first(where: { $0.uuid == mainDiskID })
+        self.details?.superview?.isHidden = selectedDisk == nil
+        if let selectedDisk {
+            self.details?.update(details: selectedDisk)
+        }
+        let mainDisk = selectedDisk.flatMap { $0.size > 0 && $0.free >= 0 ? $0 : nil }
         let percentage = mainDisk?.percentage ?? 0
         
         self.circle?.alphaValue = mainDisk == nil ? 0 : 1
@@ -299,6 +340,7 @@ internal class Popup: PopupWrapper {
     
     private func updateDashboardActivity() {
         let activity = self.activity?.first(where: { $0.uuid == self.mainDiskID })?.activity
+        self.details?.update(stats: activity)
         self.readField?.stringValue = activity.map { Units(bytes: $0.read).getReadableSpeed(base: self.base, unit: self.speedUnit) } ?? "n/a"
         self.writeField?.stringValue = activity.map { Units(bytes: $0.write).getReadableSpeed(base: self.base, unit: self.speedUnit) } ?? "n/a"
     }
@@ -328,17 +370,15 @@ internal class Popup: PopupWrapper {
     }
     
     internal func smartCallback(_ value: Disks) {
-        value.forEach { (drive: drive) in
-            if let smart = drive.smart {
-                self.smartValues[drive.uuid] = smart
-            }
+        self.smartValues.removeAll(keepingCapacity: true)
+        value.forEach { self.smartValues[$0.uuid] = $0.smart }
+        if let id = self.mainDiskID {
+            self.details?.update(smart: self.smartValues[id])
         }
         
         let views = self.diskViews
         views.forEach { (v: DiskView) in
-            if let smart = self.smartValues[v.uuid] {
-                v.updateSMART(smart)
-            }
+            v.updateSMART(self.smartValues[v.uuid])
         }
     }
     
@@ -907,9 +947,7 @@ private class LegendView: NSView {
 }
 
 internal class DetailsView: NSStackView {
-    private var smartHeight: CGFloat {
-        get { (22*8) + Constants.Popup.separatorHeight }
-    }
+    private var detailRows: [NSView] = []
     
     private var totalReadValueField: ValueField?
     private var totalWrittenValueField: ValueField?
@@ -925,111 +963,64 @@ internal class DetailsView: NSStackView {
     private var criticalWarningValueField: ValueField?
     private var availableSpareValueField: ValueField?
     
-    private let statsCache = PopupCache<stats>()
-    private let smartCache = PopupCache<smart_t>()
+    private let statsCache = PopupCache<stats?>()
+    private let smartCache = PopupCache<smart_t?>()
     
     public init(width: CGFloat, details: drive? = nil) {
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: 0))
         
         self.orientation = .vertical
-        self.distribution = .fillProportionally
+        self.alignment = .width
         self.spacing = 0
+        self.widthAnchor.constraint(equalToConstant: width).isActive = true
         
-        self.addArrangedSubview(self.initSpeed())
-        self.addArrangedSubview(self.initSmart())
+        self.totalReadValueField = self.addRow("Total read")
+        self.totalWrittenValueField = self.addRow("Total written")
+        self.temperatureValueField = self.addRow("Temperature")
+        self.healthValueField = self.addRow("Health")
+        self.fileSystemValueField = self.addRow("File system", detail: true)
+        self.connectionTypeValueField = self.addRow("Connection type", detail: true)
+        
+        let separator = SeparatorView(label: "SMART")
+        self.addArrangedSubview(separator)
+        self.detailRows.append(separator)
+        self.smartTotalReadValueField = self.addRow("Total read", detail: true)
+        self.smartTotalWrittenValueField = self.addRow("Total written", detail: true)
+        self.powerCyclesValueField = self.addRow("Power cycles", detail: true)
+        self.powerOnHoursValueField = self.addRow("Power on hours", detail: true)
+        self.criticalWarningValueField = self.addRow("Critical warning", detail: true)
+        self.availableSpareValueField = self.addRow("Available spare", detail: true)
         
         if let details {
             self.update(details: details)
         }
-        
-        self.recalculateHeight()
+        self.setFrameSize(NSSize(width: width, height: self.fittingSize.height))
     }
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
     
-    private func recalculateHeight() {
-        var h: CGFloat = 0
-        self.arrangedSubviews.forEach { v in
-            if let v = v as? NSStackView {
-                h += v.arrangedSubviews.map({ $0.bounds.height }).reduce(0, +)
-            } else {
-                h += v.bounds.height
-            }
-        }
-        if self.frame.size.height != h {
-            self.setFrameSize(NSSize(width: self.frame.width, height: h))
-        }
+    private func addRow(_ title: String, detail: Bool = false) -> ValueField {
+        let (_, field, row) = popupRow(self, title: "\(localizedString(title)):", value: localizedString("Unavailable"))
+        field.font = NSFont.systemFont(ofSize: 11, weight: .regular)
+        if detail { self.detailRows.append(row) }
+        return field
     }
     
-    private func initSpeed() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 22*4))
-        view.widthAnchor.constraint(equalToConstant: view.bounds.width).isActive = true
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: view.frame.height))
-        container.orientation = .vertical
-        container.spacing = 0
-        
-        self.totalReadValueField = popupRow(container, title: "\(localizedString("Total read")):", value: "0 KB").1
-        self.totalWrittenValueField = popupRow(container, title: "\(localizedString("Total written")):", value: "0 KB").1
-        
-        self.fileSystemValueField = popupRow(container, title: "\(localizedString("File system")):", value: localizedString("Unknown")).1
-        self.connectionTypeValueField = popupRow(container, title: "\(localizedString("Connection type")):", value: localizedString("Unknown")).1
-        
-        self.totalReadValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.totalWrittenValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        
-        self.fileSystemValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.connectionTypeValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        
-        view.addSubview(container)
-        
-        return view
+    public func setExpanded(_ expanded: Bool) {
+        self.detailRows.forEach { $0.isHidden = !expanded }
     }
     
-    private func initSmart() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.smartHeight))
-        view.widthAnchor.constraint(equalToConstant: view.bounds.width).isActive = true
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let separator = separatorView("SMART", origin: NSPoint(x: 0, y: self.smartHeight-Constants.Popup.separatorHeight), width: self.frame.width)
-        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: separator.frame.origin.y))
-        container.orientation = .vertical
-        container.spacing = 0
-        
-        self.smartTotalReadValueField = popupRow(container, title: "\(localizedString("Total read")):", value: "0 KB").1
-        self.smartTotalWrittenValueField = popupRow(container, title: "\(localizedString("Total written")):", value: "0 KB").1
-        self.temperatureValueField = popupRow(container, title: "\(localizedString("Temperature")):", value: "\(temperature(0))").1
-        self.healthValueField = popupRow(container, title: "\(localizedString("Health")):", value: "0%").1
-        self.powerCyclesValueField = popupRow(container, title: "\(localizedString("Power cycles")):", value: "0").1
-        self.powerOnHoursValueField = popupRow(container, title: "\(localizedString("Power on hours")):", value: "0").1
-        self.criticalWarningValueField = popupRow(container, title: "\(localizedString("Critical warning")):", value: localizedString("Unknown")).1
-        self.availableSpareValueField = popupRow(container, title: "\(localizedString("Available spare")):", value: localizedString("Unknown")).1
-        
-        self.smartTotalReadValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.smartTotalWrittenValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.temperatureValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.healthValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.powerCyclesValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.powerOnHoursValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.criticalWarningValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        self.availableSpareValueField?.font = NSFont.systemFont(ofSize: 11, weight: .regular)
-        
-        view.addSubview(separator)
-        view.addSubview(container)
-        
-        return view
-    }
-    
-    public func update(stats: stats) {
+    public func update(stats: stats?) {
         self.statsCache.apply(stats, visible: self.window?.isVisible ?? false, render: self.renderStats)
     }
     
-    private func renderStats(_ stats: stats) {
-        self.totalReadValueField?.stringValue = Units(bytes: stats.readBytes).getReadableMemory()
-        self.totalReadValueField?.toolTip = "\(stats.readBytes / (512 * 1000))"
-        self.totalWrittenValueField?.stringValue = Units(bytes: stats.writeBytes).getReadableMemory()
-        self.totalWrittenValueField?.toolTip = "\(stats.writeBytes / (512 * 1000))"
+    private func renderStats(_ stats: stats?) {
+        self.totalReadValueField?.stringValue = stats.map { Units(bytes: $0.readBytes).getReadableMemory() } ?? localizedString("Unavailable")
+        self.totalReadValueField?.toolTip = stats.map { "\($0.readBytes / (512 * 1000))" }
+        self.totalWrittenValueField?.stringValue = stats.map { Units(bytes: $0.writeBytes).getReadableMemory() } ?? localizedString("Unavailable")
+        self.totalWrittenValueField?.toolTip = stats.map { "\($0.writeBytes / (512 * 1000))" }
     }
     
     public func update(details d: drive) {
@@ -1038,11 +1029,21 @@ internal class DetailsView: NSStackView {
     }
     
     public func update(smart: smart_t?) {
-        guard let smart else { return }
         self.smartCache.apply(smart, visible: self.window?.isVisible ?? false, render: self.renderSmart)
     }
     
-    private func renderSmart(_ smart: smart_t) {
+    private func renderSmart(_ smart: smart_t?) {
+        guard let smart else {
+            [
+                self.smartTotalReadValueField, self.smartTotalWrittenValueField, self.temperatureValueField, self.healthValueField,
+                self.powerCyclesValueField, self.powerOnHoursValueField, self.criticalWarningValueField, self.availableSpareValueField
+            ].forEach {
+                $0?.stringValue = localizedString("Unavailable")
+                $0?.textColor = .textColor
+                $0?.toolTip = nil
+            }
+            return
+        }
         self.smartTotalReadValueField?.toolTip = "\(smart.totalRead / (512 * 1000))"
         self.smartTotalWrittenValueField?.toolTip = "\(smart.totalWritten / (512 * 1000))"
         self.smartTotalReadValueField?.stringValue = Units(bytes: smart.totalRead).getReadableMemory()
@@ -1063,6 +1064,8 @@ internal class DetailsView: NSStackView {
             self.criticalWarningValueField?.textColor = .textColor
         }
         
+        self.availableSpareValueField?.textColor = .textColor
+        self.availableSpareValueField?.toolTip = nil
         if let spare = smart.availableSpare {
             self.availableSpareValueField?.stringValue = "\(spare)%"
             if let threshold = smart.spareThreshold {
