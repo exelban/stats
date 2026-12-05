@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU使用率";
 "Model" = "型號";
 "Status" = "狀態";
-"Renderer utilization" = "渲染利用率";
-"Tiler utilization" = "Tiler 使用率";
 "GPU usage threshold" = "GPU使用量臨界值";
 "GPU usage is" = "GPU使用量：%0";
 "ANE utilization" = "ANE 使用率"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "記憶體使用量";
 "Memory pressure" = "記憶體壓力";
-"Total" = "總共";
 "Used" = "已使用";
 "App" = "App記憶體";
 "Wired" = "連動";

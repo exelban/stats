@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU utilisation";
 "Model" = "Model";
 "Status" = "Status";
-"Renderer utilization" = "Render utilisation";
-"Tiler utilization" = "Tiler utilisation";
 "GPU usage threshold" = "GPU usage threshold";
 "GPU usage is" = "GPU usage is %0";
 "ANE utilization" = "ANE utilisation";
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Memory usage";
 "Memory pressure" = "Memory pressure";
-"Total" = "Total";
 "Used" = "Used";
 "App" = "App";
 "Wired" = "Wired";

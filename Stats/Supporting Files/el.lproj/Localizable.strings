@@ -322,8 +322,6 @@
 "GPU utilization" = "Χρήση GPU";
 "Model" = "Μοντέλο";
 "Status" = "Κατάσταση";
-"Renderer utilization" = "Χρήση Render"; // gemma4:31b
-"Tiler utilization" = "Χρήση Tiler"; // gemma4:31b
 "GPU usage threshold" = "Όριο χρήσης GPU"; // gemma4:31b
 "GPU usage is" = "Η χρήση της GPU είναι %0"; // gemma4:31b
 "ANE utilization" = "Χρήση ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Χρήση μνήμης";
 "Memory pressure" = "Πίεση μνήμης";
-"Total" = "Σύνολο";
 "Used" = "Χρησιμοποιήθηκε";
 "App" = "Εφαρμογή";
 "Wired" = "Δεσμευμένη";

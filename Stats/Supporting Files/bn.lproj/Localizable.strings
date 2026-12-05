@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU ব্যবহার";
 "Model" = "মডেল";
 "Status" = "অবস্থা";
-"Renderer utilization" = "রেন্ডার ব্যবহার";
-"Tiler utilization" = "টাইলার ব্যবহার";
 "GPU usage threshold" = "GPU ব্যবহারের সীমা";
 "GPU usage is" = "GPU ব্যবহার %0";
 "ANE utilization" = "ANE ব্যবহার"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "মেমোরি ব্যবহার";
 "Memory pressure" = "মেমোরি চাপ";
-"Total" = "মোট";
 "Used" = "ব্যবহৃত";
 "App" = "অ্যাপ";
 "Wired" = "ওয়্যার্ড";

@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU 使用率";
 "Model" = "モデル";
 "Status" = "状態";
-"Renderer utilization" = "レンダリング使用率";
-"Tiler utilization" = "Tiler 使用率";
 "GPU usage threshold" = "GPU使用率のしきい値"; // gemma4:31b
 "GPU usage is" = "GPU使用率は%0です"; // gemma4:31b
 "ANE utilization" = "ANE 使用率"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "メモリ使用率";
 "Memory pressure" = "メモリ負荷";
-"Total" = "合計";
 "Used" = "使用済みメモリ";
 "App" = "アプリメモリ";
 "Wired" = "確保されているメモリ";

@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU 사용률";
 "Model" = "모델";
 "Status" = "상태";
-"Renderer utilization" = "렌더 사용률";
-"Tiler utilization" = "타일 사용률";
 "GPU usage threshold" = "GPU 사용량 임계값";
 "GPU usage is" = "GPU 사용량 %0";
 "ANE utilization" = "ANE 사용률"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "메모리 사용량";
 "Memory pressure" = "메모리 부하";
-"Total" = "전체";
 "Used" = "사용";
 "App" = "앱";
 "Wired" = "와이어드";

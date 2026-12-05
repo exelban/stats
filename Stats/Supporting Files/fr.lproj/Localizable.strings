@@ -322,8 +322,6 @@
 "GPU utilization" = "Utilisation du GPU";
 "Model" = "Modèle";
 "Status" = "Statut";
-"Renderer utilization" = "Utilisation du rendu";
-"Tiler utilization" = "Utilisation du Tiler";
 "GPU usage threshold" = "Seuil d'utilisation du GPU";
 "GPU usage is" = "L'utilisation du GPU est de %0";
 "ANE utilization" = "Utilisation de l'ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Utilisation de la mémoire";
 "Memory pressure" = "Pression mémoire";
-"Total" = "Total";
 "Used" = "Utilisée";
 "App" = "Application";
 "Wired" = "Verrouillée";

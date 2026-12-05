@@ -54,7 +54,7 @@ internal class CapacityReader: Reader<Disks> {
     public override func read() {
         self.readLock.lock()
         defer { self.readLock.unlock() }
-
+        
         let keys: [URLResourceKey] = [.volumeNameKey]
         let removableState = Store.shared.bool(key: "Disk_removable", defaultValue: false)
         guard let paths = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) else {
@@ -535,7 +535,7 @@ internal class SMARTReader: Reader<Disks> {
     public override func read() {
         self.readLock.lock()
         defer { self.readLock.unlock() }
-
+        
         guard self.SMART else { return }
         
         let keys: [URLResourceKey] = [.volumeNameKey]

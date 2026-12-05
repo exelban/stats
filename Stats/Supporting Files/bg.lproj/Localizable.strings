@@ -322,8 +322,6 @@
 "GPU utilization" = "Утилизация на графичната карта";
 "Model" = "Модел";
 "Status" = "Статус";
-"Renderer utilization" = "Използване на рендерера"; // gemma4:31b
-"Tiler utilization" = "Използване на Tiler"; // gemma4:31b
 "GPU usage threshold" = "Праг на използване на GPU"; // gemma4:31b
 "GPU usage is" = "Употребата на графичната карта е %0";
 "ANE utilization" = "Използване на ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Заета памет";
 "Memory pressure" = "Натоварване на паметта";
-"Total" = "Общо";
 "Used" = "Заета";
 "App" = "Приложения";
 "Wired" = "Зарезервирана"; // gemma4:31b

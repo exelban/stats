@@ -322,8 +322,6 @@
 "GPU utilization" = "Mức sử dụng GPU";
 "Model" = "Mô hình";
 "Status" = "Trạng thái";
-"Renderer utilization" = "Mức sử dụng kết xuất";
-"Tiler utilization" = "Mức sử dụng tiler";
 "GPU usage threshold" = "Ngưỡng sử dụng GPU";
 "GPU usage is" = "Sử dụng GPU là %0";
 "ANE utilization" = "Mức sử dụng ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Sử dụng bộ nhớ";
 "Memory pressure" = "Áp lực bộ nhớ";
-"Total" = "Tổng";
 "Used" = "Đã sử dụng";
 "App" = "Ứng dụng";
 "Wired" = "Có dây";

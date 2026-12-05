@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU kasutus";
 "Model" = "Mudel";
 "Status" = "Olek";
-"Renderer utilization" = "Renderdamise kasutus";
-"Tiler utilization" = "Osapõhise renderdaja kasutus";
 "GPU usage threshold" = "GPU kasutuslävi";
 "GPU usage is" = "GPU kasutus on %0";
 "ANE utilization" = "ANE kasutus"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Mälu kasutus";
 "Memory pressure" = "Mälu surve";
-"Total" = "Kokku";
 "Used" = "Kasutatud";
 "App" = "Rakendus";
 "Wired" = "Juhtmega";

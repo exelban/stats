@@ -322,8 +322,6 @@
 "GPU utilization" = "ปริมาณการใช้งาน GPU";
 "Model" = "โมเดล";
 "Status" = "สถานะ";
-"Renderer utilization" = "ปริมาณการใช้งาน Render";
-"Tiler utilization" = "ปริมาณการใช้งาน Tiler";
 "GPU usage threshold" = "เกณฑ์การใช้งาน GPU";
 "GPU usage is" = "ปริมาณการใช้งาน GPU คือ %0";
 "ANE utilization" = "การใช้งาน ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "การใช้หน่วยความจำ";
 "Memory pressure" = "ความดันหน่วยความจำ";
-"Total" = "รวม";
 "Used" = "ใช้งาน";
 "App" = "แอพ";
 "Wired" = "Wired"; // translategemma:4b

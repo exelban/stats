@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU brugsniveau";
 "Model" = "Model";
 "Status" = "Status";
-"Renderer utilization" = "Renderudnyttelse";
-"Tiler utilization" = "Tilerudnyttelse";
 "GPU usage threshold" = "Grænseværdi for GPU brug";
 "GPU usage is" = "GPU brug er %0";
 "ANE utilization" = "ANE-udnyttelse"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Hukommelse i brug";
 "Memory pressure" = "Hukommelsebelastning";
-"Total" = "Samlet"; // translategemma:4b
 "Used" = "Brugt";
 "App" = "App"; // gemma4:31b
 "Wired" = "Fastlåst"; // gemma4:31b

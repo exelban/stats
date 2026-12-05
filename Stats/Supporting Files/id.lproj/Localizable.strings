@@ -322,8 +322,6 @@
 "GPU utilization" = "Pemanfaatan GPU";
 "Model" = "Model";
 "Status" = "Status";
-"Renderer utilization" = "Pemanfaatan render";
-"Tiler utilization" = "Pemanfaatan tiler";
 "GPU usage threshold" = "Ambang batas penggunaan GPU"; // gemma4:31b
 "GPU usage is" = "Penggunaan GPU adalah %0"; // translategemma:4b
 "ANE utilization" = "Pemanfaatan ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Penggunaan memori";
 "Memory pressure" = "Tekanan memori";
-"Total" = "Total";
 "Used" = "Digunakan";
 "App" = "Aplikasi"; // translategemma:4b
 "Wired" = "Terkunci"; // gemma4:31b

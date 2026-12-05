@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU பயன்பாடு";
 "Model" = "மாதிரி";
 "Status" = "நிலை";
-"Renderer utilization" = "Render பயன்பாடு";
-"Tiler utilization" = "Tiler பயன்பாடு";
 "GPU usage threshold" = "GPU பயன்பாடு வரம்பு";
 "GPU usage is" = "GPU பயன்பாடு %0";
 "ANE utilization" = "ANE பயன்பாடு"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "நினைவக பயன்பாடு";
 "Memory pressure" = "நினைவக அழுத்தம்";
-"Total" = "மொத்தம்";
 "Used" = "பயன்பாடில்";
 "App" = "பயன்பாடு"; // qwen3.8:27b
 "Wired" = "Wired"; // qwen3.8:27b

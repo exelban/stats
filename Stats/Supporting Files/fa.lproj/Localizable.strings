@@ -322,8 +322,6 @@
 "GPU utilization" = "مصرف جی پی یو";
 "Model" = "مدل";
 "Status" = "وضعیت";
-"Renderer utilization" = "استفاده از رندر";
-"Tiler utilization" = "استفاده از تایلر";
 "GPU usage threshold" = "آستانه مصرف جی پی یو";
 "GPU usage is" = "مصرف جی پی یو %0";
 "ANE utilization" = "استفاده از ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "مصرف حافظه";
 "Memory pressure" = "فشار حافظه";
-"Total" = "کل";
 "Used" = "استفاده شده";
 "App" = "اپ‌ها";
 "Wired" = "سیمی";

@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU ניצול";
 "Model" = "דגם";
 "Status" = "מצב";
-"Renderer utilization" = "ניצול רנדור";
-"Tiler utilization" = "ניצול ריצוף";
 "GPU usage threshold" = "סף שימוש ב-GPU"; // gemma4:31b
 "GPU usage is" = "שימוש ב-GPU הוא %0"; // gemma4:31b
 "ANE utilization" = "ניצול ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "שימוש בזכרון";
 "Memory pressure" = "לחץ בזיכרון";
-"Total" = "כולל";
 "Used" = "בשימוש";
 "App" = "אפליקציה";
 "Wired" = "חוטי";

@@ -322,8 +322,6 @@
 "GPU utilization" = "Utilizarea plăcii video";
 "Model" = "Modelul";
 "Status" = "Statutul";
-"Renderer utilization" = "Utilizare render"; // gemma4:31b
-"Tiler utilization" = "Utilizare tiler"; // gemma4:31b
 "GPU usage threshold" = "Prag de utilizare GPU"; // gemma4:31b
 "GPU usage is" = "Utilizarea GPU este %0"; // gemma4:31b
 "ANE utilization" = "Utilizare ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Memoria folosită";
 "Memory pressure" = "Presiunea memoriei";
-"Total" = "Total";
 "Used" = "Folosit";
 "App" = "Aplicația";
 "Wired" = "Fixat";

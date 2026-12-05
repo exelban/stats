@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU terhelés";
 "Model" = "Modell";
 "Status" = "Állapot";
-"Renderer utilization" = "Render használat";
-"Tiler utilization" = "Tiler használat";
 "GPU usage threshold" = "GPU használati küszöb";
 "GPU usage is" = "%0 a GPU használat";
 "ANE utilization" = "ANE kihasználtság"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Memóriahasználat";
 "Memory pressure" = "Memóriaterhelés";
-"Total" = "Teljes";
 "Used" = "Felhasznált";
 "App" = "Alkalmazás";
 "Wired" = "Nem lapozható";

@@ -322,8 +322,6 @@
 "GPU utilization" = "Korištenje grafičkog procesora";
 "Model" = "Model";
 "Status" = "Stanje";
-"Renderer utilization" = "Korištenje iscrtavača";
-"Tiler utilization" = "Korištenje popločivanja";
 "GPU usage threshold" = "Prag korištenja grafičkog procesora";
 "GPU usage is" = "Korištenje grafičkog procesora je %0";
 "ANE utilization" = "Korištenje ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Korištenje radne memorije";
 "Memory pressure" = "Opterećenje radne memorije";
-"Total" = "Ukupno";
 "Used" = "Korišteno";
 "App" = "Program";
 "Wired" = "Rezidentno";

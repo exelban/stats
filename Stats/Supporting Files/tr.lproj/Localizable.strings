@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU kullanımı";
 "Model" = "Model";
 "Status" = "Durum";
-"Renderer utilization" = "Render kullanımı";
-"Tiler utilization" = "Tiler kullanımı";
 "GPU usage threshold" = "GPU kullanım eşiği";
 "GPU usage is" = "GPU kullanımı %0";
 "ANE utilization" = "ANE kullanımı"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Bellek kullanımı";
 "Memory pressure" = "Bellek baskısı";
-"Total" = "Toplam";
 "Used" = "Kullanılan";
 "App" = "Uygulama";
 "Wired" = "Sabitlenmiş";

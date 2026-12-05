@@ -322,8 +322,6 @@
 "GPU utilization" = "Využití GPU";
 "Model" = "Model";
 "Status" = "Stav"; // translategemma:4b
-"Renderer utilization" = "Využití vykreslování";
-"Tiler utilization" = "Využití tilingu";
 "GPU usage threshold" = "Prahová hodnota využití GPU";
 "GPU usage is" = "Využití GPU je %0";
 "ANE utilization" = "Využití ANE"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Využití paměti";
 "Memory pressure" = "Zatížení paměti";
-"Total" = "Celkem";
 "Used" = "Využitá";
 "App" = "Aplikační";
 "Wired" = "Pevná";

@@ -322,8 +322,6 @@
 "GPU utilization" = "जीपीयू उपयोग";
 "Model" = "मॉडल";
 "Status" = "स्थिति";
-"Renderer utilization" = "रेंडर उपयोग";
-"Tiler utilization" = "टाइलर उपयोग";
 "GPU usage threshold" = "जीपीयू उपयोग सीमा";
 "GPU usage is" = "जीपीयू उपयोग %0 है";
 "ANE utilization" = "ANE उपयोग"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "मेमोरी उपयोग";
 "Memory pressure" = "स्मृति दबाव";
-"Total" = "कुल";
 "Used" = "प्रयुक्त";
 "App" = "ऐप";
 "Wired" = "वायर्ड";

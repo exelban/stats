@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU-gebruik";
 "Model" = "Model";
 "Status" = "Status";
-"Renderer utilization" = "Render-gebruik"; // gemma4:31b
-"Tiler utilization" = "Tiler-gebruik";
 "GPU usage threshold" = "GPU-gebruiksdrempel"; // gemma4:31b
 "GPU usage is" = "GPU-gebruik is %0"; // gemma4:31b
 "ANE utilization" = "ANE-benutting"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Geheugengebruik";
 "Memory pressure" = "Geheugendruk";
-"Total" = "Totaal";
 "Used" = "Gebruikt";
 "App" = "Apps"; // gemma4:31b
 "Wired" = "Vastgezet"; // gemma4:31b

@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU:n käyttö";
 "Model" = "Malli";
 "Status" = "Tila";
-"Renderer utilization" = "Renderöinnin käyttöaste";
-"Tiler utilization" = "Tilerin käyttöaste";
 "GPU usage threshold" = "GPU:n käytön raja";
 "GPU usage is" = "GPU:n käyttö on %0";
 "ANE utilization" = "ANE-käyttöaste"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Muistin käyttö";
 "Memory pressure" = "Muistipaine";
-"Total" = "Kokonaismäärä";
 "Used" = "Käytetty";
 "App" = "Sovellus";
 "Wired" = "Sidottu";

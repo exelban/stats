@@ -322,8 +322,6 @@
 "GPU utilization" = "GPU-Auslastung";
 "Model" = "Modell";
 "Status" = "Status";
-"Renderer utilization" = "Render-Auslastung";
-"Tiler utilization" = "Tiler-Auslastung";
 "GPU usage threshold" = "GPU-Auslastungsschwelle";
 "GPU usage is" = "GPU-Auslastung ist %0";
 "ANE utilization" = "ANE-Auslastung"; // qwen3.8:27b
@@ -335,7 +333,6 @@
 // RAM
 "Memory usage" = "Speicherauslastung";
 "Memory pressure" = "Speicherdruck";
-"Total" = "Gesamt";
 "Used" = "Belegt";
 "App" = "Apps"; // gemma4:31b
 "Wired" = "Reserviert";
