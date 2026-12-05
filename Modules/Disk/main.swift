@@ -110,7 +110,9 @@ public class Disks: Codable, RemoteType {
         try container.encode(self.array, forKey: .array)
     }
     
-    init() {}
+    init(_ array: [drive] = []) {
+        self._array = array
+    }
     
     public var count: Int {
         self.queue.sync { self._array.count }
@@ -216,7 +218,9 @@ public class Disk: Module {
     private var processReader: ProcessReader?
     private var smartReader: SMARTReader?
     
-    private var selectedDisk: String = ""
+    private var selectedDisk: String {
+        Store.shared.string(key: "\(ModuleType.disk.stringValue)_disk", defaultValue: "")
+    }
     
     private var textValue: String {
         Store.shared.string(key: "\(self.name)_textWidgetValue", defaultValue: "$capacity.free/$capacity.total")
@@ -263,15 +267,16 @@ public class Disk: Module {
             }
         }
         
-        self.selectedDisk = Store.shared.string(key: "\(ModuleType.disk.stringValue)_disk", defaultValue: self.selectedDisk)
-        
-        self.settingsView.selectedDiskHandler = { [weak self] value in
-            self?.selectedDisk = value
-            self?.capacityReader?.read()
+        self.settingsView.selectedDiskHandler = { [weak self] in
+            DispatchQueue.global(qos: .background).async {
+                self?.capacityReader?.read()
+            }
         }
         self.settingsView.callback = { [weak self] in
-            self?.capacityReader?.read()
-            self?.smartReader?.read()
+            DispatchQueue.global(qos: .background).async {
+                self?.capacityReader?.read()
+                self?.smartReader?.read()
+            }
         }
         self.settingsView.setInterval = { [weak self] value in
             self?.capacityReader?.setInterval(value)
@@ -293,7 +298,8 @@ public class Disk: Module {
     private func capacityCallback(_ value: Disks) {
         guard self.enabled else { return }
         
-        let mainDisk = value.first(where: { $0.mediaName == self.selectedDisk }) ?? value.first(where: { $0.root })
+        let selectedDisk = self.selectedDisk
+        let mainDisk = value.first(where: { $0.mediaName == selectedDisk }) ?? value.first(where: { $0.root })
         DispatchQueue.main.async(execute: {
             self.popupView.capacityCallback(value, mainDiskID: mainDisk?.uuid)
             self.previewView.capacityCallback(value)
@@ -371,7 +377,8 @@ public class Disk: Module {
             self.previewView.activityCallback(value)
         })
         
-        guard let d = value.first(where: { $0.mediaName == self.selectedDisk }) ?? value.first(where: { $0.root }) else {
+        let selectedDisk = self.selectedDisk
+        guard let d = value.first(where: { $0.mediaName == selectedDisk }) ?? value.first(where: { $0.root }) else {
             return
         }
         

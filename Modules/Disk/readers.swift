@@ -46,11 +46,15 @@ let kIOATASMARTInterfaceID = CFUUIDGetConstantUUIDWithBytes(nil,
 )
 
 internal class CapacityReader: Reader<Disks> {
-    internal var list: Disks = Disks()
+    private let readLock = NSLock()
+    private let list = Disks()
     
     private var purgableSpace: [URL: (Date, Int64)] = [:]
     
     public override func read() {
+        self.readLock.lock()
+        defer { self.readLock.unlock() }
+
         let keys: [URLResourceKey] = [.volumeNameKey]
         let removableState = Store.shared.bool(key: "Disk_removable", defaultValue: false)
         guard let paths = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) else {
@@ -113,7 +117,7 @@ internal class CapacityReader: Reader<Disks> {
             }
         }
         
-        self.callback(self.list)
+        self.callback(Disks(self.list.array))
         
     }
     private func diskSpaceInBytes(_ path: URL, fileSystem: String) -> (total: Int64, free: Int64) {
@@ -511,7 +515,8 @@ private func runProcess(path: String, args: [String] = []) -> String? {
 }
 
 internal class SMARTReader: Reader<Disks> {
-    internal var list: Disks = Disks()
+    private let readLock = NSLock()
+    private let list = Disks()
     
     private var SMART: Bool {
         Store.shared.bool(key: "\(ModuleType.disk.stringValue)_SMART", defaultValue: true)
@@ -528,6 +533,9 @@ internal class SMARTReader: Reader<Disks> {
     }
     
     public override func read() {
+        self.readLock.lock()
+        defer { self.readLock.unlock() }
+
         guard self.SMART else { return }
         
         let keys: [URLResourceKey] = [.volumeNameKey]
@@ -581,7 +589,7 @@ internal class SMARTReader: Reader<Disks> {
             }
         }
         
-        self.callback(self.list)
+        self.callback(Disks(self.list.array))
     }
     
     private func getSMARTDetails(for BSDName: String) -> smart_t? {

@@ -44,7 +44,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private var ATASMARTState: Bool = false
     private var textValue: String = "$capacity.free/$capacity.total"
     
-    public var selectedDiskHandler: (String) -> Void = {_ in }
+    public var selectedDiskHandler: () -> Void = {}
     public var callback: (() -> Void) = {}
     public var setInterval: ((_ value: Int) -> Void) = {_ in }
     public var setSMARTInterval: ((_ value: Int) -> Void) = {_ in }
@@ -198,7 +198,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         guard let item = sender.selectedItem else { return }
         self.selectedDisk = item.title
         Store.shared.set(key: "\(self.title)_disk", value: item.title)
-        self.selectedDiskHandler(item.title)
+        self.selectedDiskHandler()
     }
     @objc private func toggleRemovable(_ sender: NSControl) {
         self.removableState = controlState(sender)
