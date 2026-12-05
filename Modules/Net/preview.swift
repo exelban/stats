@@ -22,13 +22,8 @@ internal class Preview: PreviewWrapper {
     private var chart: NetworkChartView? = nil
     private var grid: GridChartView? = nil
     
-    private var downloadValueField: NSTextField? = nil
-    private var downloadUnitField: NSTextField? = nil
-    private var downloadStateView: ColorView? = nil
-    
-    private var uploadValueField: NSTextField? = nil
-    private var uploadUnitField: NSTextField? = nil
-    private var uploadStateView: ColorView? = nil
+    private var downloadRow: BandwidthPreview? = nil
+    private var uploadRow: BandwidthPreview? = nil
     
     private var totalUploadField: ValueField? = nil
     private var totalDownloadField: ValueField? = nil
@@ -104,8 +99,11 @@ internal class Preview: PreviewWrapper {
         splitView.orientation = .horizontal
         splitView.distribution = .fillEqually
         splitView.alignment = .top
-        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Details"), [self.detailsView()]))
-        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Interface"), [self.interfaceView()]))
+        let details = self.detailsView()
+        let interface = self.interfaceView()
+        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Details"), [details]))
+        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Interface"), [interface]))
+        details.heightAnchor.constraint(equalTo: interface.heightAnchor).isActive = true
         
         self.addArrangedSubview(splitView)
         self.addArrangedSubview(PreferencesSection(title: localizedString("Address"), [self.addressesView()]))
@@ -123,12 +121,8 @@ internal class Preview: PreviewWrapper {
         self.subviews.forEach { $0.removeFromSuperview() }
         self.chart = nil
         self.grid = nil
-        self.downloadValueField = nil
-        self.downloadUnitField = nil
-        self.downloadStateView = nil
-        self.uploadValueField = nil
-        self.uploadUnitField = nil
-        self.uploadStateView = nil
+        self.downloadRow = nil
+        self.uploadRow = nil
         self.totalUploadField = nil
         self.totalDownloadField = nil
         self.statusField = nil
@@ -171,7 +165,7 @@ internal class Preview: PreviewWrapper {
         view.distribution = .fillEqually
         view.orientation = .horizontal
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.heightAnchor.constraint(equalToConstant: 90).isActive = true
+        view.heightAnchor.constraint(equalToConstant: 100).isActive = true
         view.edgeInsets = NSEdgeInsets(
             top: Constants.Settings.margin,
             left: Constants.Settings.margin,
@@ -180,19 +174,17 @@ internal class Preview: PreviewWrapper {
         )
         view.spacing = Constants.Settings.margin
         
-        let download = self.usageValueView(title: localizedString("Downloading"), color: self.downloadColor)
-        let upload = self.usageValueView(title: localizedString("Uploading"), color: self.uploadColor)
+        let download = BandwidthPreview(icon: "arrow.down", title: localizedString("Downloading"), color: self.downloadColor)
+        let upload = BandwidthPreview(icon: "arrow.up", title: localizedString("Uploading"), color: self.uploadColor)
+        self.downloadRow = download
+        self.uploadRow = upload
         
-        self.downloadValueField = download.1
-        self.downloadUnitField = download.2
-        self.downloadStateView = download.3
-        
-        self.uploadValueField = upload.1
-        self.uploadUnitField = upload.2
-        self.uploadStateView = upload.3
-        
-        view.addArrangedSubview(download.0)
-        view.addArrangedSubview(upload.0)
+        let zero = Units(bytes: 0).getReadableTuple(base: self.base, unit: self.speedUnit)
+        for row in [upload, download] {
+            row.setSpeed(zero.0, unit: zero.1)
+            view.addArrangedSubview(row)
+        }
+        upload.widthAnchor.constraint(equalTo: download.widthAnchor).isActive = true
         
         return view
     }
@@ -230,7 +222,7 @@ internal class Preview: PreviewWrapper {
     private func detailsView() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
+        view.distribution = .gravityAreas
         view.spacing = 2
         
         self.totalUploadField = previewRow(view, color: self.uploadColor, title: "\(localizedString("Total upload")):", value: "0")
@@ -246,7 +238,7 @@ internal class Preview: PreviewWrapper {
     private func interfaceView() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
+        view.distribution = .gravityAreas
         view.spacing = 2
         
         self.interfaceField = previewRow(view, title: "\(localizedString("Interface")):", value: localizedString("Unknown"))
@@ -356,14 +348,8 @@ internal class Preview: PreviewWrapper {
             let upload = Units(bytes: value.bandwidth.upload).getReadableTuple(base: self.base, unit: self.speedUnit)
             let download = Units(bytes: value.bandwidth.download).getReadableTuple(base: self.base, unit: self.speedUnit)
             
-            self.uploadValueField?.stringValue = "\(upload.0)"
-            self.uploadUnitField?.stringValue = upload.1
-            
-            self.downloadValueField?.stringValue = "\(download.0)"
-            self.downloadUnitField?.stringValue = download.1
-            
-            self.uploadStateView?.setState(value.bandwidth.upload != 0)
-            self.downloadStateView?.setState(value.bandwidth.download != 0)
+            self.uploadRow?.setSpeed(upload.0, unit: upload.1)
+            self.downloadRow?.setSpeed(download.0, unit: download.1)
             
             self.totalUploadField?.stringValue = Units(bytes: value.total.upload).getReadableMemory()
             self.totalDownloadField?.stringValue = Units(bytes: value.total.download).getReadableMemory()
@@ -515,65 +501,75 @@ internal class Preview: PreviewWrapper {
             self.connectionInitialized = true
         }
     }
+}
+
+private class BandwidthPreview: NSView {
+    private let valueView = NSTextField(labelWithString: "")
+    private let unitView = NSTextField(labelWithString: "")
+    private let title: String
     
-    // MARK: - helpers
-    
-    private func usageValueView(title: String, color: NSColor) -> (NSView, NSTextField, NSTextField, ColorView) {
-        let view = NSView()
+    public init(icon: String, title: String, color: NSColor) {
+        self.title = title
+        super.init(frame: .zero)
         
-        let container = NSStackView()
-        container.distribution = .fill
-        container.orientation = .vertical
-        container.spacing = 0
-        container.translatesAutoresizingMaskIntoConstraints = false
+        let iconView = NSImageView()
+        iconView.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        iconView.contentTintColor = color
+        iconView.imageScaling = .scaleNone
+        iconView.translatesAutoresizingMaskIntoConstraints = false
         
-        let valueView = NSStackView()
-        valueView.distribution = .fill
-        valueView.orientation = .horizontal
-        valueView.alignment = .lastBaseline
-        valueView.spacing = 0
-        valueView.translatesAutoresizingMaskIntoConstraints = false
+        let tile = NSView()
+        tile.wantsLayer = true
+        tile.layer?.cornerRadius = 8
+        tile.layer?.backgroundColor = color.withAlphaComponent(0.1).cgColor
+        tile.addSubview(iconView)
         
-        let valueField = LabelField()
-        valueField.font = NSFont.systemFont(ofSize: 26, weight: .light)
-        valueField.textColor = .textColor
-        valueField.alignment = .right
-        valueField.stringValue = "0"
+        self.valueView.font = .monospacedDigitSystemFont(ofSize: 26, weight: .bold)
+        self.valueView.textColor = color
+        self.valueView.lineBreakMode = .byTruncatingTail
+        self.valueView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        self.unitView.font = .systemFont(ofSize: 14, weight: .semibold)
+        self.unitView.textColor = color
         
-        let unitField = LabelField()
-        unitField.font = NSFont.systemFont(ofSize: 13, weight: .light)
-        unitField.textColor = .labelColor
-        unitField.alignment = .left
-        unitField.stringValue = "KB/s"
+        let speed = NSStackView(views: [self.valueView, self.unitView])
+        speed.alignment = .firstBaseline
+        speed.spacing = 2
         
-        valueView.addArrangedSubview(valueField)
-        valueView.addArrangedSubview(unitField)
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .secondaryLabelColor
         
-        let labelView = NSStackView()
-        labelView.distribution = .fill
-        labelView.orientation = .horizontal
-        labelView.spacing = 0
-        labelView.translatesAutoresizingMaskIntoConstraints = false
+        let details = NSStackView(views: [speed, label])
+        details.orientation = .vertical
+        details.alignment = .leading
+        details.spacing = 0
         
-        let colorBlock: ColorView = ColorView(frame: NSRect(x: 0, y: 0, width: 12, height: 12), color: color, radius: 4)
-        colorBlock.widthAnchor.constraint(equalToConstant: 12).isActive = true
-        colorBlock.heightAnchor.constraint(equalToConstant: 12).isActive = true
-        let titleField = LabelField(title)
-        titleField.alignment = .center
-        
-        labelView.addArrangedSubview(colorBlock)
-        labelView.addArrangedSubview(titleField)
-        
-        container.addArrangedSubview(valueView)
-        container.addArrangedSubview(labelView)
-        
-        view.addSubview(container)
+        let content = NSStackView(views: [tile, details])
+        content.alignment = .centerY
+        content.spacing = 8
+        content.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(content)
         
         NSLayoutConstraint.activate([
-            view.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            view.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+            tile.widthAnchor.constraint(equalToConstant: 36),
+            tile.heightAnchor.constraint(equalTo: tile.widthAnchor),
+            iconView.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
+            content.leadingAnchor.constraint(equalTo: self.centerXAnchor, constant: -70),
+            content.centerYAnchor.constraint(equalTo: self.centerYAnchor),
+            content.trailingAnchor.constraint(lessThanOrEqualTo: self.trailingAnchor),
+            content.heightAnchor.constraint(lessThanOrEqualTo: self.heightAnchor)
         ])
-        
-        return (view, valueField, unitField, colorBlock)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    public func setSpeed(_ value: String, unit: String) {
+        self.valueView.stringValue = value
+        self.unitView.stringValue = unit
+        self.toolTip = "\(self.title): \(value) \(unit)"
     }
 }

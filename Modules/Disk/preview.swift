@@ -110,8 +110,11 @@ internal class Preview: PreviewWrapper {
         splitView.orientation = .horizontal
         splitView.distribution = .fillEqually
         splitView.alignment = .top
-        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Details"), [self.detailsView()]))
-        splitView.addArrangedSubview(PreferencesSection(title: "SMART", [self.smartView()]))
+        let details = self.detailsView()
+        let smart = self.smartView()
+        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Details"), [details]))
+        splitView.addArrangedSubview(PreferencesSection(title: "SMART", [smart]))
+        details.heightAnchor.constraint(equalTo: smart.heightAnchor).isActive = true
         
         self.addArrangedSubview(splitView)
         
@@ -178,7 +181,7 @@ internal class Preview: PreviewWrapper {
         view.distribution = .fill
         view.orientation = .horizontal
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.heightAnchor.constraint(equalToConstant: 90).isActive = true
+        view.heightAnchor.constraint(equalToConstant: 100).isActive = true
         view.edgeInsets = NSEdgeInsets(
             top: Constants.Settings.margin,
             left: Constants.Settings.margin,
@@ -229,8 +232,7 @@ internal class Preview: PreviewWrapper {
                 nameField.title = nameValue
                 nameField.cell?.truncatesLastVisibleLine = true
                 
-                let fileSystemField = LabelField("\(fileSystemValue) · \(sizeValue)")
-                fileSystemField.textColor = .tertiaryLabelColor
+                let fileSystemField = LabelField("\(fileSystemValue) · \(sizeValue)", size: 11)
                 
                 let activity: NSStackView = NSStackView()
                 activity.distribution = .fill
@@ -264,7 +266,7 @@ internal class Preview: PreviewWrapper {
                 return view
             }()
             
-            let bar = BarChartView(size: 11, horizontal: true)
+            let bar = BarChartView(size: 9, horizontal: true)
             self.bar = bar
             
             let levels = NSStackView()
@@ -308,7 +310,7 @@ internal class Preview: PreviewWrapper {
     private func detailsView() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
+        view.distribution = .gravityAreas
         view.spacing = 2
         
         self.readSpeedValueField = previewRow(view, color: self.readColor, title: "\(localizedString("Read")):", value: "0 KB/s")
@@ -327,7 +329,7 @@ internal class Preview: PreviewWrapper {
     private func smartView() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
+        view.distribution = .gravityAreas
         view.spacing = 2
         
         self.smartTotalReadValueField = previewRow(view, title: "\(localizedString("Total read")):", value: "0 KB")

@@ -93,8 +93,12 @@ internal class Preview: PreviewWrapper {
         let splitView = NSStackView()
         splitView.orientation = .horizontal
         splitView.distribution = .fillEqually
-        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Average load"), [self.averageView()]))
-        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Frequency"), [self.frequencyView()]))
+        splitView.alignment = .top
+        let average = self.averageView()
+        let frequency = self.frequencyView()
+        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Average load"), [average]))
+        splitView.addArrangedSubview(PreferencesSection(title: localizedString("Frequency"), [frequency]))
+        average.heightAnchor.constraint(equalTo: frequency.heightAnchor).isActive = true
         
         self.addArrangedSubview(splitView)
         
@@ -291,7 +295,7 @@ internal class Preview: PreviewWrapper {
     private func averageView() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
+        view.distribution = .gravityAreas
         view.spacing = 2
         
         self.average1Field = previewRow(view, title: "\(localizedString("1 minute")):", value: "")
@@ -304,7 +308,7 @@ internal class Preview: PreviewWrapper {
     private func frequencyView() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
+        view.distribution = .gravityAreas
         view.spacing = 2
         
         self.coresFreqField = previewRow(view, title: "\(localizedString("All cores")):", value: "")
