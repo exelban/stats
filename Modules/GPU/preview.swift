@@ -159,9 +159,9 @@ internal class Preview: PreviewWrapper {
             
             self.memoryField = previewRow(levels, space: false, title: "\(localizedString("Memory")):", value: "")
             levels.addArrangedSubview(leftSpacer)
-            self.aneField = previewRow(levels, space: false, title: "\(localizedString("ANE")):", value: "")
+            self.aneField = previewRow(levels, space: false, title: "ANE:", value: "")
             levels.addArrangedSubview(rightSpacer)
-            self.fpsField = previewRow(levels, space: false, title: "\(localizedString("FPS")):", value: "")
+            self.fpsField = previewRow(levels, space: false, title: "FPS:", value: "")
             
             leftSpacer.widthAnchor.constraint(equalTo: rightSpacer.widthAnchor).isActive = true
             self.memoryField?.widthAnchor.constraint(equalToConstant: 80).isActive = true

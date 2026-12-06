@@ -287,6 +287,7 @@ internal class RemoteList: ScrollableStackView {
         
         self.stackView.orientation = .vertical
         self.stackView.alignment = .width
+        self.stackView.setHuggingPriority(.defaultLow, for: .horizontal)
         self.stackView.spacing = Constants.Settings.margin
     }
     
