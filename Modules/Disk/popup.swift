@@ -119,7 +119,7 @@ internal class Popup: PopupWrapper {
     
     private func initDashboard() -> NSView {
         let view: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: Constants.Popup.dashboardHeight))
-        view.heightAnchor.constraint(greaterThanOrEqualToConstant: view.bounds.height).isActive = true
+        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
         view.orientation = .horizontal
         view.distribution = .fillEqually
         view.spacing = Constants.Popup.margins
@@ -132,7 +132,7 @@ internal class Popup: PopupWrapper {
         let details = NSStackView()
         details.orientation = .vertical
         details.alignment = .leading
-        details.spacing = Constants.Popup.spacing*2
+        details.spacing = 1
         
         let free = PopupDashboardDetailsRow(
             icon: "circle",
