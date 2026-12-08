@@ -974,6 +974,9 @@ internal class ConnectivityReaderWrapper {
 internal class ConnectivityReader: Reader<Network_Connectivity> {
     private let variablesQueue = DispatchQueue(label: "eu.exelban.ConnectivityReaderQueue")
     
+    private var httpTask: URLSessionDataTask?
+    private var generation: UInt = 0
+    
     private let identifier = UInt16.random(in: 0..<UInt16.max)
     private var fingerprint: UUID = UUID()
     
@@ -1021,7 +1024,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         set { self.variablesQueue.sync { self._isPinging = newValue } }
     }
     
-    private var _isPreparing: Bool = false
+    private var isPreparing: Bool = false
     
     private var _latency: Double? = nil
     private var latency: Double? {
@@ -1067,32 +1070,50 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     
     override func setup() {
         self.setInterval(Store.shared.int(key: "Network_updateICMPInterval", defaultValue: 1))
-        self.prepare()
     }
     
     deinit {
         self.closeConn()
     }
     
+    override func pause() {
+        super.pause()
+        self.closeConn()
+    }
+    
+    override func stop() {
+        super.stop()
+        self.closeConn()
+    }
+    
     private func prepare() {
-        let shouldPrepare: Bool = self.variablesQueue.sync {
-            if self._isPreparing { return false }
-            self._isPreparing = true
-            return true
-        }
-        guard shouldPrepare else { return }
+        guard !self.isPreparing else { return }
+        self.isPreparing = true
+        let host = self.ICMPHost
+        let generation = self.generation
         
         DispatchQueue.global(qos: .background).async {
-            self.addr = self.resolve()
-            self.closeConn()
-            self.openConn()
-            self.variablesQueue.sync { self._isPreparing = false }
-            self.read()
+            let addr = self.resolve(host)
+            DispatchQueue.main.async {
+                guard self.generation == generation else { return }
+                self.isPreparing = false
+                guard self.active, self.connectivityMode == .icmp, self.ICMPHost == host, let addr else { return }
+                self.lastHost = host
+                self.addr = addr
+                self.icmpCheck()
+            }
         }
     }
     
     override func read() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.read() }
+            return
+        }
+        guard self.active else { return }
         if self.connectivityMode == .http {
+            if self.socket != nil { self.closeConn() }
+            guard !self.HTTPHost.isEmpty else { return }
             self.httpCheck()
         } else {
             guard !self.ICMPHost.isEmpty else {
@@ -1132,7 +1153,10 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         request.httpMethod = "HEAD"
         
         let startTime = DispatchTime.now()
-        let task = URLSession.shared.dataTask(with: request) { _, response, error in
+        let generation = self.generation
+        func complete(_ response: URLResponse?, _ error: Error?) {
+            guard self.generation == generation else { return }
+            self.httpTask = nil
             let endTime = DispatchTime.now()
             let elapsed = Double(endTime.uptimeNanoseconds - startTime.uptimeNanoseconds) / 1_000_000
             
@@ -1154,18 +1178,19 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
             }
             self.isPinging = false
         }
-        task.resume()
+        self.httpTask = URLSession.shared.dataTask(with: request) { _, response, error in
+            DispatchQueue.main.async { complete(response, error) }
+        }
+        self.httpTask?.resume()
     }
     
     private func icmpCheck() {
-        if self.socket == nil {
+        if self.addr == nil || self.lastHost != self.ICMPHost {
             self.prepare()
+            return
         }
         
-        if self.lastHost != self.ICMPHost {
-            self.addr = self.resolve()
-        }
-        
+        if self.socket == nil { self.openConn() }
         guard !self.isPinging && self.active, let socket = self.socket, let addr = self.addr, let data = self.request() else { return }
         self.isPinging = true
         
@@ -1174,9 +1199,8 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         self.timeoutTimer = timer
         self.start = DispatchTime.now()
         
-        let error = CFSocketSendData(socket, addr as CFData, data as CFData, self.timeout)
-        if error != .success {
-            self.socketCallback(data: nil, error: error)
+        DispatchQueue.global(qos: .background).async { [timeout] in
+            CFSocketSendData(socket, addr as CFData, data as CFData, timeout)
         }
     }
     
@@ -1307,12 +1331,19 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         let handle = CFSocketGetNative(socket)
         var value: Int32 = 1
         let err = setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, &value, socklen_t(MemoryLayout.size(ofValue: value)))
-        guard err == 0 else { return }
+        guard err == 0 else {
+            self.closeConn()
+            return
+        }
         self.socketSource = CFSocketCreateRunLoopSource(nil, socket, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), self.socketSource, .commonModes)
     }
     
-    private func closeConn() {
+    func closeConn() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.sync { self.closeConn() }
+            return
+        }
         if let source = self.socketSource {
             CFRunLoopSourceInvalidate(source)
             self.socketSource = nil
@@ -1321,16 +1352,21 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
             CFSocketInvalidate(socket)
             self.socket = nil
         }
+        self.addr = nil
+        self.generation &+= 1
+        self.isPreparing = false
+        self.isPinging = false
+        self.httpTask?.cancel()
+        self.httpTask = nil
         self.socketInfo?.release()
         self.socketInfo = nil
         self.timeoutTimer?.invalidate()
         self.timeoutTimer = nil
     }
     
-    private func resolve() -> Data? {
-        self.lastHost = self.ICMPHost
+    private func resolve(_ host: String) -> Data? {
         var streamError = CFStreamError()
-        let cfhost = CFHostCreateWithName(nil, self.ICMPHost as CFString).takeRetainedValue()
+        let cfhost = CFHostCreateWithName(nil, host as CFString).takeRetainedValue()
         let status = CFHostStartInfoResolution(cfhost, .addresses, &streamError)
         guard status else { return nil }
         var success: DarwinBoolean = false

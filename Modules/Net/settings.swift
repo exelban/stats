@@ -383,9 +383,8 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         guard let key = sender.representedObject as? String else { return }
         self.connectivityMode = ConnectivityReader.ConnectivityMode(rawValue: key) ?? .icmp
         Store.shared.set(key: "\(self.title)_connectivityMode", value: self.connectivityMode.rawValue)
-        self.connectivityHostField?.stringValue = self.connectivityICMPHost
-        if self.connectivityMode == .http {
-            self.connectivityHostField?.stringValue = self.connectivityHTTPHost
-        }
+        let host = self.connectivityMode == .http ? self.connectivityHTTPHost : self.connectivityICMPHost
+        self.connectivityHostField?.stringValue = host
+        self.connectivityHostCallback(host.isEmpty)
     }
 }
