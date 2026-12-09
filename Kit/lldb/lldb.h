@@ -28,6 +28,7 @@
 -(bool)deleteMany:(NSArray*)keys;
 -(bool)deleteBefore:(NSString *)prefix timestamp:(NSString *)timestamp;
 
+-(void)compactIfNeeded;
 -(void)close;
 
 @end

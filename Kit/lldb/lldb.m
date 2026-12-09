@@ -215,6 +215,33 @@ using namespace std;
     return count == 0 || self->db->Write(leveldb::WriteOptions(), &batch).ok();
 }
 
+-(void)compactIfNeeded {
+    // Stats keys are UTF-8, so 0xff sorts after every key.
+    leveldb::Range range("", "\xff");
+    uint64_t tableSize = 0;
+    self->db->GetApproximateSizes(&range, 1, &tableSize);
+    if (tableSize < 64 * 1024 * 1024) {
+        return;
+    }
+
+    leveldb::ReadOptions readOptions;
+    readOptions.fill_cache = false;
+    leveldb::Iterator *it = self->db->NewIterator(readOptions);
+    uint64_t liveSize = 0;
+    for (it->SeekToFirst(); it->Valid(); it->Next()) {
+        liveSize += it->key().size() + it->value().size();
+        if (liveSize >= tableSize / 2) {
+            break;
+        }
+    }
+    bool shouldCompact = it->status().ok() && liveSize < tableSize / 2;
+    delete it;
+
+    if (shouldCompact) {
+        self->db->CompactRange(nullptr, nullptr);
+    }
+}
+
 -(void)close {
     delete self->db;
 }
