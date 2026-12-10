@@ -5,6 +5,7 @@ DMG_PATH="$HOME/Downloads/Stats.dmg"
 MOUNT_PATH="/tmp/Stats"
 APPLICATION_PATH="/Applications/"
 LAUNCH_UID=""
+OLD_PID=""
 
 STEP=""
 
@@ -14,6 +15,7 @@ while [[ "$#" -gt 0 ]]; do case "$1" in
   -a|--app) APPLICATION_PATH="$2"; shift;;
   -m|--mount) MOUNT_PATH="$2"; shift;;
   -u|--user) LAUNCH_UID="$2"; shift;;
+  --pid) OLD_PID="$2"; shift;;
   *) echo "Unknown parameter passed: $1"; exit 1;;
 esac; shift; done
 
@@ -21,8 +23,8 @@ APP_DST="${APPLICATION_PATH%/}/Stats.app"
 APP_SRC="${MOUNT_PATH%/}/Stats.app"
 
 # When the script runs as root (admin auth path) but a target UID was passed,
-# launch the new app back as the original user so it doesn't run as root.
-launch_app() {
+# run the command as the original user in their login session.
+run_as_user() {
     if [[ -n "$LAUNCH_UID" && "$(id -u)" == "0" ]]; then
         /bin/launchctl asuser "$LAUNCH_UID" /usr/bin/sudo -u "#$LAUNCH_UID" "$@"
     else
@@ -54,22 +56,38 @@ install_app() {
     fi
 }
 
-if [[ "$STEP" == "2" ]]; then
-    install_app
-
-    launch_app "$APP_DST/Contents/MacOS/Stats" --dmg "$DMG_PATH"
-
-    echo "New version started"
-elif [[ "$STEP" == "3" ]]; then
+if [[ "$STEP" == "3" ]]; then
     /usr/bin/hdiutil detach "$MOUNT_PATH"
     /bin/rm -rf "$MOUNT_PATH"
     /bin/rm -rf "$DMG_PATH"
 
     echo "Done"
-else
-    install_app
-
-    launch_app "$APP_DST/Contents/MacOS/Stats" --dmg-path "$DMG_PATH" --mount-path "$MOUNT_PATH"
-
-    echo "New version started"
+    exit 0
 fi
+
+# Older versions start this script without passing their PID.
+if [[ -z "$OLD_PID" && "$(/bin/ps -p "$PPID" -o comm=)" == "$APP_DST/Contents/MacOS/Stats" ]]; then
+    OLD_PID="$PPID"
+fi
+
+install_app
+while [[ -n "$OLD_PID" ]] && kill -0 "$OLD_PID" 2>/dev/null; do
+    sleep 0.1
+done
+
+if [[ "$STEP" == "2" ]]; then
+    run_as_user /usr/bin/open -g "$APP_DST" --args --dmg "$DMG_PATH"
+else
+    run_as_user /usr/bin/open -g "$APP_DST"
+
+    if run_as_user /usr/bin/hdiutil detach "$MOUNT_PATH" -force; then
+        if [[ -d "$MOUNT_PATH" ]]; then
+            run_as_user /bin/rmdir "$MOUNT_PATH"
+        fi
+        if [[ "$DMG_PATH" == */Downloads/*.dmg && "$DMG_PATH" != */../* ]]; then
+            run_as_user /bin/rm -f "$DMG_PATH"
+        fi
+    fi
+fi
+
+echo "New version started"
