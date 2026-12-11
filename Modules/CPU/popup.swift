@@ -29,25 +29,10 @@ internal class Popup: PopupWrapper {
             return (22*count) + Constants.Popup.separatorHeight
         }
     }
-    private var frequencyHeight: CGFloat {
-        get {
-            var count: CGFloat = 1
-            if SystemKit.shared.device.info.cpu?.eCores != nil {
-                count += 1
-            }
-            if SystemKit.shared.device.info.cpu?.sCores != nil {
-                count += 1
-            }
-            if SystemKit.shared.device.info.cpu?.pCores != nil {
-                count += 1
-            }
-            return (22*count) + Constants.Popup.separatorHeight
-        }
-    }
     private let processHeight: CGFloat = 22
     
-    private var temperatureField: NSTextField? = nil
-    private var frequencyField: NSTextField? = nil
+    private var temperatureRow: PopupDashboardDetailsRow? = nil
+    private var frequencyRow: PopupDashboardDetailsRow? = nil
     private var uptimeField: NSTextField? = nil
     
     private var systemField: NSTextField? = nil
@@ -61,6 +46,7 @@ internal class Popup: PopupWrapper {
     private var average1Field: NSTextField? = nil
     private var average5Field: NSTextField? = nil
     private var average15Field: NSTextField? = nil
+    private var frequencySection: NSStackView? = nil
     private var coresFreqField: NSTextField? = nil
     private var eCoresFreqField: NSTextField? = nil
     private var pCoresFreqField: NSTextField? = nil
@@ -159,17 +145,16 @@ internal class Popup: PopupWrapper {
         self.addSection(self.initDashboard())
         self.addSection(self.initChart())
         self.addSection(self.initDetails())
+        self.addSection(self.initFrequency())
         self.addSection(self.initAverage())
         self.addSection(self.initProcesses())
-        
-        self.replay(self.frequencyCache, render: self.renderFrequency)
         
         self.resizeToFitContent()
     }
     
     public override func unloadContent() {
-        self.temperatureField = nil
-        self.frequencyField = nil
+        self.temperatureRow = nil
+        self.frequencyRow = nil
         self.uptimeField = nil
         self.systemField = nil
         self.userField = nil
@@ -182,6 +167,7 @@ internal class Popup: PopupWrapper {
         self.average1Field = nil
         self.average5Field = nil
         self.average15Field = nil
+        self.frequencySection = nil
         self.coresFreqField = nil
         self.eCoresFreqField = nil
         self.pCoresFreqField = nil
@@ -241,16 +227,16 @@ internal class Popup: PopupWrapper {
         
         let temperature = PopupDashboardDetailsRow(
             icon: "thermometer.variable",
-            title: localizedString("Temperature"),
-            dafaultValue: "n/a"
+            title: localizedString("Temperature")
         )
-        self.temperatureField = temperature.valueView
+        temperature.isHidden = true
+        self.temperatureRow = temperature
         let frequency = PopupDashboardDetailsRow(
             icon: "waveform.path.ecg",
-            title: localizedString("Frequency"),
-            dafaultValue: "n/a"
+            title: localizedString("Frequency")
         )
-        self.frequencyField = frequency.valueView
+        frequency.isHidden = true
+        self.frequencyRow = frequency
         let uptime = PopupDashboardDetailsRow(
             icon: "clock",
             title: localizedString("Uptime"),
@@ -338,13 +324,14 @@ internal class Popup: PopupWrapper {
     }
     
     private func initFrequency() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.frequencyHeight))
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let separator = separatorView(localizedString("Frequency"), origin: NSPoint(x: 0, y: self.frequencyHeight-Constants.Popup.separatorHeight), width: self.frame.width)
-        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: separator.frame.origin.y))
+        let container = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 0))
         container.orientation = .vertical
+        container.alignment = .width
         container.spacing = 0
+        container.isHidden = true
+        self.frequencySection = container
         
+        container.addArrangedSubview(separatorView(localizedString("Frequency"), width: self.frame.width))
         self.coresFreqField = popupRow(container, title: "\(localizedString("All cores")):", value: "").1
         
         if isARM {
@@ -359,10 +346,7 @@ internal class Popup: PopupWrapper {
             }
         }
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
-        return view
+        return container
     }
     
     private func initAverage() -> NSView {
@@ -468,7 +452,12 @@ internal class Popup: PopupWrapper {
     }
     
     private func renderTemperature(_ value: Double?) {
-        self.temperatureField?.stringValue = value.map { temperature($0) } ?? "—"
+        guard let value, value.isFinite, value > 0 else {
+            self.temperatureRow?.isHidden = true
+            return
+        }
+        self.temperatureRow?.valueView.stringValue = temperature(value)
+        self.temperatureRow?.isHidden = false
     }
     
     public func frequencyCallback(_ value: CPU_Frequency?) {
@@ -476,18 +465,44 @@ internal class Popup: PopupWrapper {
     }
     
     private func renderFrequency(_ value: CPU_Frequency?) {
-        self.frequencyField?.stringValue = value?.value.map { "\(($0/1000).rounded(toPlaces: 2)) GHz" } ?? "—"
-        
-        if self.coresFreqField == nil {
-            guard let value, value.value != nil || value.eCore != nil || value.pCore != nil || value.sCore != nil else { return }
-            self.addSection(self.initFrequency(), at: 3)
-            self.resizeToFitContent()
+        if let frequency = value?.value, frequency.isFinite, frequency > 0 {
+            self.frequencyRow?.valueView.stringValue = "\((frequency/1000).rounded(toPlaces: 2)) GHz"
+            self.frequencyRow?.isHidden = false
+        } else {
+            self.frequencyRow?.isHidden = true
         }
         
-        self.coresFreqField?.stringValue = value?.value.map { "\(Int($0)) MHz" } ?? "—"
-        self.eCoresFreqField?.stringValue = value?.eCore.map { "\(Int($0)) MHz" } ?? "—"
-        self.pCoresFreqField?.stringValue = value?.pCore.map { "\(Int($0)) MHz" } ?? "—"
-        self.sCoresFreqField?.stringValue = value?.sCore.map { "\(Int($0)) MHz" } ?? "—"
+        guard let section = self.frequencySection else { return }
+        let readings = [
+            (self.coresFreqField, value?.value),
+            (self.eCoresFreqField, value?.eCore),
+            (self.pCoresFreqField, value?.pCore),
+            (self.sCoresFreqField, value?.sCore)
+        ]
+        var hasReadings = false
+        var resize = false
+        for (field, frequency) in readings {
+            guard let field, let row = field.superview else { continue }
+            let hidden: Bool
+            if let frequency, frequency.isFinite, frequency > 0 {
+                field.stringValue = "\(Int(frequency)) MHz"
+                hasReadings = true
+                hidden = false
+            } else {
+                hidden = true
+            }
+            if row.isHidden != hidden {
+                row.isHidden = hidden
+                resize = true
+            }
+        }
+        if section.isHidden == hasReadings {
+            section.isHidden = !hasReadings
+            resize = true
+        }
+        if resize {
+            self.resizeToFitContent()
+        }
     }
     
     public func processCallback(_ list: [TopProcess]?) {
