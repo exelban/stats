@@ -483,6 +483,7 @@ public class MenuBar {
                 })
                 self.menuBarItem?.isVisible = true
                 
+                self.view.setFrameOrigin(.zero)
                 self.menuBarItem?.button?.addSubview(self.view)
                 self.menuBarItem?.button?.image = NSImage()
                 self.menuBarItem?.button?.toolTip = "\(localizedString(self.moduleName))"
@@ -506,7 +507,6 @@ public class MenuBar {
             (CGFloat(self.activeWidgets.count - 1) * Constants.Widget.spacing) +
             Constants.Widget.spacing * 2
         self.menuBarItem?.length = w
-        self.view.setFrameOrigin(NSPoint(x: 0, y: 0))
         self.view.setFrameSize(NSSize(width: w, height: Constants.Widget.height))
         
         self.view.recalculate(self.sortedWidgets)
