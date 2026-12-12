@@ -20,6 +20,7 @@ You can use a combination of any of the variables. There is only one limitation:
 <ul>
 <li>$addr.public - $status</li>
 <li>$addr.public - $wifi.ssid - $status</li>
+<li>$addr.public - $interface.transmitRate Mbps - $status</li>
 </ul>
 <h2>Available variables</h2>
 <ul>
@@ -34,11 +35,11 @@ You can use a combination of any of the variables. There is only one limitation:
 <li><b>$interface.displayName</b>: <small>Network interface name.</small></li>
 <li><b>$interface.BSDName</b>: <small>BSD name of the network interface.</small></li>
 <li><b>$interface.address</b>: <small>MAC address of the network interface.</small></li>
+<li><b>$interface.transmitRate</b>: <small>Negotiated link speed of the selected Wi-Fi or Ethernet interface in Mbps.</small></li>
 <li><b>$wifi.ssid</b>: <small>Wi-Fi network name.</small></li>
 <li><b>$wifi.bssid</b>: <small>MAC address of the Wi-Fi access point (BSSID).</small></li>
 <li><b>$wifi.RSSI</b>: <small>Signal strength of the Wi-Fi network (RSSI).</small></li>
 <li><b>$wifi.noise</b>: <small>Noise level of the Wi-Fi network.</small></li>
-<li><b>$wifi.transmitRate</b>: <small>Transmit rate (connection speed) of the Wi-Fi network.</small></li>
 <li><b>$wifi.standard</b>: <small>Wi-Fi standard (e.g., 802.11a/b/g/n/ac).</small></li>
 <li><b>$wifi.mode</b>: <small>Operating mode of the Wi-Fi (e.g., infrastructure, adhoc).</small></li>
 <li><b>$wifi.security</b>: <small>Type of security used by the Wi-Fi network.</small></li>

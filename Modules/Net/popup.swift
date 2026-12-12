@@ -398,7 +398,7 @@ internal class Popup: PopupWrapper {
         self.localIPField = popupRow(view, title: "\(localizedString("Local IP")):", value: localizedString("Unknown")).1
         
         let ipV4 = popupRow(view, title: "\(localizedString("Public IP")):", value: localizedString("Unknown"))
-        let ipV6 = popupRow(view, title: "\(localizedString("Public IP")):", value: localizedString("Unknown"))
+        let ipV6 = popupRow(view, title: "\(localizedString("Public IP")):", value: localizedString("Unknown"), multiline: true)
         
         self.publicIPv4Field = ipV4.1
         self.publicIPv6Field = ipV6.1
@@ -409,10 +409,10 @@ internal class Popup: PopupWrapper {
         self.publicIPv4Field?.isSelectable = true
         self.publicIPv6Field?.isSelectable = true
         
-        if let valueView = self.publicIPv6Field {
-            valueView.font = NSFont.systemFont(ofSize: 7, weight: .semibold)
-            valueView.setFrameOrigin(NSPoint(x: valueView.frame.origin.x, y: -1))
-        }
+        ipV6.0.autoresizingMask = [.minYMargin]
+        ipV6.1.autoresizingMask = [.height]
+        ipV6.1.lineBreakMode = .byCharWrapping
+        ipV6.1.preferredMaxLayoutWidth = ipV6.1.frame.width
         
         ipV4.2.removeFromSuperview()
         ipV6.2.removeFromSuperview()
@@ -613,7 +613,12 @@ internal class Popup: PopupWrapper {
         }
         
         if let view = self.publicIPv6View {
-            if let addr = value.raddr.v6 {
+            #if DEBUG
+            let publicIPv6: String? = "2001:0db8:1234:5678:9abc:def0:1234:5678"
+            #else
+            let publicIPv6 = value.raddr.v6
+            #endif
+            if let addr = publicIPv6 {
                 if view.superview == nil {
                     self.addressView?.addArrangedSubview(view)
                     resized = true
@@ -627,8 +632,9 @@ internal class Popup: PopupWrapper {
                     }
                     self.publicIPv6Field?.toolTip = cc
                 }
-                if self.publicIPv6Field?.stringValue != ip {
-                    self.publicIPv6Field?.stringValue = ip
+                if let field = self.publicIPv6Field, field.stringValue != ip {
+                    self.setIPv6Value(ip, field: field, row: view)
+                    resized = true
                 }
             } else if view.superview != nil {
                 view.removeFromSuperview()
@@ -905,6 +911,24 @@ internal class Popup: PopupWrapper {
         
         self.uploadRow?.setSpeed(upload.0, unit: upload.1)
         self.downloadRow?.setSpeed(download.0, unit: download.1)
+    }
+    
+    private func setIPv6Value(_ ip: String, field: ValueField, row: NSView) {
+        let maxWidth = field.preferredMaxLayoutWidth
+        let font = field.font ?? .systemFont(ofSize: 13, weight: .medium)
+        var width = maxWidth
+        for end in ip.indices.reversed() where end == ip.indices.last || ip[end] == ":" {
+            let prefixWidth = ceil(String(ip[...end]).widthOfString(usingFont: font)) + 5
+            if prefixWidth <= maxWidth {
+                width = prefixWidth
+                break
+            }
+        }
+        
+        field.stringValue = ip
+        let size = field.sizeThatFits(NSSize(width: width, height: .greatestFiniteMagnitude))
+        field.frame = NSRect(x: isRTL ? 0 : row.bounds.width - width, y: field.frame.minY, width: width, height: field.frame.height)
+        row.constraints.first { $0.firstAttribute == .height }?.constant = size.height + 6
     }
     
     @objc private func refreshPublicIP() {
