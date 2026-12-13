@@ -355,7 +355,7 @@ extension SensorsReader {
             maxPercentage: fans.compactMap { $0.speedPercentage }.max(), isComputed: true
         )
     }
-
+    
     private func loadFans(_ count: Int) -> [Sensor_p] {
         debug("Found \(Int(count)) fans", log: self.log)
         
