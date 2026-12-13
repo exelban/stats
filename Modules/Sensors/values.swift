@@ -293,12 +293,17 @@ public struct Fan: Sensor_p, Codable {
     public var maxSpeed: Double
     public var value: Double
     public var mode: FanMode
+    var maxPercentage: Int?
     
-    public var percentage: Int {
-        if self.value != 0 && self.maxSpeed != 0 && self.value != 1 && self.maxSpeed != 1 {
-            return (100*Int(self.value)) / Int(self.maxSpeed)
+    var speedPercentage: Int? {
+        if let maxPercentage = self.maxPercentage {
+            return maxPercentage
         }
-        return 0
+        guard self.value != 1 && self.maxSpeed > 1 else { return nil }
+        return (100*Int(self.value)) / Int(self.maxSpeed)
+    }
+    public var percentage: Int {
+        return self.speedPercentage ?? 0
     }
     
     public var group: SensorGroup = .sensor

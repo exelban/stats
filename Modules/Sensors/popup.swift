@@ -523,12 +523,12 @@ private class FanSpeedView: NSStackView {
     }
     
     func update(_ fan: Fan, format: FanValue) {
-        if fan.value == 1 {
+        if format == .percentage, let percentage = fan.speedPercentage {
+            self.valueField.stringValue = "\(percentage)%"
+        } else if fan.value == 1 {
             self.valueField.stringValue = ""
-        } else if fan.maxSpeed == 1 || fan.maxSpeed == 0 {
-            self.valueField.stringValue = "\(Int(fan.value)) RPM"
         } else {
-            self.valueField.stringValue = format == .percentage ? "\(fan.percentage)%" : fan.formattedValue
+            self.valueField.stringValue = fan.formattedValue
         }
         self.valueField.toolTip = fan.formattedValue
         self.barView.setValue(ColorValue(Double(max(0, fan.percentage)) / 100))
