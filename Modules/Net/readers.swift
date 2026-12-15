@@ -436,15 +436,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     }
     
     private func readProcessBandwidth() -> Bandwidth? {
-        guard let output = process(
-            path: "/usr/bin/nettop",
-            arguments: ["-P", "-L", "1", "-n", "-k", "time,interface,state,rx_dupe,rx_ooo,re-tx,rtt_avg,rcvsize,tx_win,tc_class,tc_mgt,cc_algo,P,C,R,W,arch"],
-            environment: [
-                "NSUnbufferedIO": "YES",
-                "LC_ALL": "en_US.UTF-8"
-            ],
-            timeout: 5
-        ) else { return nil }
+        guard let output = nettop() else { return nil }
         
         var totalUpload: Int64 = 0
         var totalDownload: Int64 = 0
@@ -840,6 +832,18 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     }
 }
 
+private func nettop() -> String? {
+    return processList(
+        path: "/usr/bin/nettop",
+        arguments: ["-P", "-L", "1", "-n", "-k", "time,interface,state,rx_dupe,rx_ooo,re-tx,rtt_avg,rcvsize,tx_win,tc_class,tc_mgt,cc_algo,P,C,R,W,arch"],
+        environment: [
+            "NSUnbufferedIO": "YES",
+            "LC_ALL": "en_US.UTF-8"
+        ],
+        timeout: 5
+    )
+}
+
 public class ProcessReader: Reader<[Network_Process]> {
     private let title: String = "Network"
     private let readLock = NSLock()
@@ -864,15 +868,7 @@ public class ProcessReader: Reader<[Network_Process]> {
             return
         }
         
-        guard let output = process(
-            path: "/usr/bin/nettop",
-            arguments: ["-P", "-L", "1", "-n", "-k", "time,interface,state,rx_dupe,rx_ooo,re-tx,rtt_avg,rcvsize,tx_win,tc_class,tc_mgt,cc_algo,P,C,R,W,arch"],
-            environment: [
-                "NSUnbufferedIO": "YES",
-                "LC_ALL": "en_US.UTF-8"
-            ],
-            timeout: 5
-        ) else {
+        guard let output = nettop() else {
             self.previous = nil
             return
         }

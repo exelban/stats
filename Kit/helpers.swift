@@ -886,32 +886,18 @@ internal class WidgetLabelView: NSView {
     }
 }
 
-public func process(path: String, arguments: [String]) -> String? {
-    let task = Process()
-    task.executableURL = URL(fileURLWithPath: path)
-    task.arguments = arguments
-    
-    let outputPipe = Pipe()
-    defer {
-        outputPipe.fileHandleForReading.closeFile()
-    }
-    task.standardOutput = outputPipe
-    
-    do {
-        try task.run()
-    } catch let error {
-        debug("system_profiler SPMemoryDataType: \(error.localizedDescription)")
-        return nil
-    }
-    
-    let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-    let output = String(data: outputData, encoding: .utf8)
-    guard let output, !output.isEmpty else { return nil }
-    
-    return output
+public func process(path: String, arguments: [String], environment: [String: String]? = nil, timeout: TimeInterval? = nil) -> String? {
+    guard let data = processData(path: path, arguments: arguments, environment: environment, timeout: timeout) else { return nil }
+    return String(data: data, encoding: .utf8)
 }
 
-public func process(path: String, arguments: [String], environment: [String: String]? = nil, timeout: TimeInterval) -> String? {
+public func processList(path: String, arguments: [String], environment: [String: String]? = nil, timeout: TimeInterval? = nil) -> String? {
+    guard let data = processData(path: path, arguments: arguments, environment: environment, timeout: timeout) else { return nil }
+    // swiftlint:disable:next optional_data_string_conversion
+    return String(decoding: data, as: UTF8.self)
+}
+
+private func processData(path: String, arguments: [String], environment: [String: String]?, timeout: TimeInterval?) -> Data? {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: path)
     task.arguments = arguments
@@ -919,38 +905,33 @@ public func process(path: String, arguments: [String], environment: [String: Str
         task.environment = environment
     }
     
-    let inputPipe = Pipe()
     let outputPipe = Pipe()
-    let errorPipe = Pipe()
-    task.standardInput = inputPipe
+    task.standardInput = FileHandle.nullDevice
     task.standardOutput = outputPipe
-    task.standardError = errorPipe
+    task.standardError = FileHandle.nullDevice
     
-    let exited = DispatchGroup()
-    exited.enter()
-    task.terminationHandler = { _ in exited.leave() }
+    let exited = DispatchSemaphore(value: 0)
+    if timeout != nil {
+        task.terminationHandler = { _ in exited.signal() }
+    }
     
     do {
         try task.run()
     } catch let err {
-        task.terminationHandler = nil
-        exited.leave()
         debug("\(path): \(err.localizedDescription)")
         return nil
     }
     
+    guard let timeout else {
+        let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
+        return data.isEmpty ? nil : data
+    }
+    
     var outputData = Data()
-    let drained = DispatchGroup()
-    drained.enter()
-    DispatchQueue.global(qos: .utility).async {
+    let drain = DispatchWorkItem {
         outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        drained.leave()
     }
-    drained.enter()
-    DispatchQueue.global(qos: .utility).async {
-        _ = errorPipe.fileHandleForReading.readDataToEndOfFile()
-        drained.leave()
-    }
+    DispatchQueue.global().async(execute: drain)
     
     var timedOut = false
     if exited.wait(timeout: .now() + timeout) == .timedOut {
@@ -962,23 +943,18 @@ public func process(path: String, arguments: [String], environment: [String: Str
         }
     }
     
-    inputPipe.fileHandleForWriting.closeFile()
-    guard drained.wait(timeout: .now() + 2) == .success else {
+    guard drain.wait(timeout: .now() + 2) == .success else {
         error("\(path) did not exit within \(Int(timeout))s and could not be killed")
         return nil
     }
     outputPipe.fileHandleForReading.closeFile()
-    errorPipe.fileHandleForReading.closeFile()
     
     if timedOut {
         error("\(path) did not exit within \(Int(timeout))s, terminated")
         return nil
     }
     
-    let output = String(data: outputData, encoding: .utf8)
-    guard let output, !output.isEmpty else { return nil }
-    
-    return output
+    return outputData.isEmpty ? nil : outputData
 }
 
 public class SettingsContainerView: NSStackView {

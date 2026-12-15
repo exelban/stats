@@ -135,38 +135,14 @@ public class ProcessReader: Reader<[TopProcess]> {
             return
         }
         
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/top")
+        let arguments: [String]
         if self.combinedProcesses {
-            task.arguments = ["-l", "1", "-o", "mem", "-stats", "pid,command,mem"]
+            arguments = ["-l", "1", "-o", "mem", "-stats", "pid,command,mem"]
         } else {
-            task.arguments = ["-l", "1", "-o", "mem", "-n", "\(self.numberOfProcesses)", "-stats", "pid,command,mem"]
+            arguments = ["-l", "1", "-o", "mem", "-n", "\(self.numberOfProcesses)", "-stats", "pid,command,mem"]
         }
         
-        let outputPipe = Pipe()
-        let errorPipe = Pipe()
-        
-        defer {
-            outputPipe.fileHandleForReading.closeFile()
-            errorPipe.fileHandleForReading.closeFile()
-        }
-        
-        task.standardOutput = outputPipe
-        task.standardError = errorPipe
-        
-        do {
-            try task.run()
-        } catch let err {
-            error("top(): \(err.localizedDescription)", log: self.log)
-            return
-        }
-        
-        let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
-        // swiftlint:disable:next optional_data_string_conversion
-        let output = String(decoding: outputData, as: UTF8.self)
-        _ = String(data: errorData, encoding: .utf8)
-        guard !output.isEmpty else { return }
+        guard let output = processList(path: "/usr/bin/top", arguments: arguments) else { return }
         
         var processes: [TopProcess] = []
         output.enumerateLines { (line, _) in
