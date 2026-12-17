@@ -12,7 +12,7 @@
 import Cocoa
 import Kit
 
-public struct RAM_Usage: Codable, RemoteType {
+public struct RAM_Usage: Codable, RemoteType, HistoryValues {
     var total: Double
     var used: Double
     var free: Double
@@ -33,6 +33,13 @@ public struct RAM_Usage: Codable, RemoteType {
     
     public var usage: Double {
         get { Double((self.total - self.free) / self.total) }
+    }
+    
+    public var historyValues: [String: Double] {
+        var values = ["swap": self.swap.used]
+        if self.total > 0 { values["usage"] = self.usage }
+        if let percentage = self.pressure.percentage { values["pressure"] = Double(percentage)/100 }
+        return values
     }
     
     public func remote() -> String? {
@@ -130,7 +137,7 @@ public class RAM: Module {
             self?.processReader?.setInterval(value)
         }
         
-        self.usageReader = UsageReader(.RAM) { [weak self] value in
+        self.usageReader = UsageReader(.RAM, history: true) { [weak self] value in
             self?.loadCallback(value)
         }
         self.processReader = ProcessReader(.RAM) { [weak self] value in

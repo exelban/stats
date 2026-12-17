@@ -523,6 +523,71 @@ public func portalWithColorRow(_ v: NSStackView, color: NSColor, title: String) 
     return (colorView, valueView)
 }
 
+public class PreviewHistoryControl: NSSegmentedControl {
+    private let key: String
+    private let readerKey: String
+    private let callback: (PreviewHistory?) -> Void
+    private var history: PreviewHistory?
+    
+    public init(_ module: ModuleType, reader: AnyClass, callback: @escaping (PreviewHistory?) -> Void) {
+        self.key = "\(module.stringValue)_previewRange"
+        self.readerKey = "\(module.stringValue)@\(readerName(reader))"
+        self.callback = callback
+        
+        super.init(frame: .zero)
+        
+        let range = Store.shared.int(key: self.key, defaultValue: 0)
+        self.segmentCount = PreviewRanges.count
+        self.trackingMode = .selectOne
+        for (i, item) in PreviewRanges.enumerated() {
+            self.setLabel(localizedString(item.value), forSegment: i)
+            self.setTag(Int(item.key) ?? 0, forSegment: i)
+        }
+        if !self.selectSegment(withTag: range) { self.selectedSegment = 0 }
+        self.controlSize = .small
+        self.target = self
+        self.action = #selector(self.changeRange)
+        self.setContentHuggingPriority(.required, for: .horizontal)
+        self.setAccessibilityLabel(localizedString("Chart history"))
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        self.updateHistory()
+    }
+    
+    @objc private func changeRange() {
+        Store.shared.set(key: self.key, value: self.selectedTag())
+        self.history = nil
+        self.updateHistory()
+        if self.history == nil { self.callback(nil) }
+    }
+    
+    public func updateHistory(refresh: Bool = false) {
+        let hours = self.selectedTag()
+        guard hours > 0, self.window != nil, !self.isHiddenOrHasHiddenAncestor else { return }
+        
+        let now = Date()
+        var history = PreviewHistory(hours: hours, now: now)
+        if self.history?.start == history.start {
+            if refresh { self.callback(self.history) }
+            return
+        }
+        if self.history == nil { self.callback(history) }
+        self.history = history
+        DB.shared.loadHistory(key: self.readerKey, from: history.start, to: now) { [weak self] buckets in
+            guard let self, self.history?.start == history.start else { return }
+            history.buckets = buckets
+            self.history = history
+            self.callback(history)
+        }
+    }
+}
+
 public func previewBadgeRow(_ view: NSStackView?, title: String, status: Bool? = nil, ok: String = "Up", notOk: String = "Down") -> StatusBadgeView {
     let row: NSStackView = NSStackView(frame: NSRect.zero)
     row.heightAnchor.constraint(equalToConstant: 22).isActive = true
@@ -1466,7 +1531,7 @@ public class PreferencesSection: NSStackView {
     private let container: NSStackView = NSStackView()
     private var subtitleField: NSTextField?
     
-    public init(title: String = "", subtitle: String = "", id: String? = nil, _ components: [NSView] = []) {
+    public init(title: String = "", subtitle: String = "", accessory: NSView? = nil, id: String? = nil, _ components: [NSView] = []) {
         super.init(frame: .zero)
         
         self.orientation = .vertical
@@ -1476,8 +1541,8 @@ public class PreferencesSection: NSStackView {
             self.identifier = NSUserInterfaceItemIdentifier(id)
         }
         
-        if !title.isEmpty || !subtitle.isEmpty {
-            self.addHeader(title: title, subtitle: subtitle)
+        if !title.isEmpty || !subtitle.isEmpty || accessory != nil {
+            self.addHeader(title: title, subtitle: subtitle, accessory: accessory)
         }
         
         self.container.orientation = .vertical
@@ -1507,7 +1572,7 @@ public class PreferencesSection: NSStackView {
         self.container.layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.025).cgColor
     }
     
-    private func addHeader(title: String, subtitle: String) {
+    private func addHeader(title: String, subtitle: String, accessory: NSView?) {
         let view = NSStackView()
         view.heightAnchor.constraint(equalToConstant: 26).isActive = true
         
@@ -1528,6 +1593,9 @@ public class PreferencesSection: NSStackView {
         view.addArrangedSubview(firstField)
         view.addArrangedSubview(NSView())
         view.addArrangedSubview(secondField)
+        if let accessory {
+            view.addArrangedSubview(accessory)
+        }
         
         self.addArrangedSubview(view)
     }

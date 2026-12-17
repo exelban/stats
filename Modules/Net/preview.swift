@@ -21,6 +21,7 @@ internal class Preview: PreviewWrapper {
     
     private var chart: NetworkChartView? = nil
     private var grid: GridChartView? = nil
+    private var historyControl: PreviewHistoryControl? = nil
     
     private var downloadRow: BandwidthPreview? = nil
     private var uploadRow: BandwidthPreview? = nil
@@ -92,7 +93,12 @@ internal class Preview: PreviewWrapper {
         self.loadColors()
         
         self.addArrangedSubview(PreferencesSection([self.usageView()]))
-        self.addArrangedSubview(PreferencesSection([self.historyView()]))
+        
+        self.historyControl = PreviewHistoryControl(self.module, reader: UsageReader.self) { [weak self] history in
+            self?.chart?.setHistory(history, upload: "upload", download: "download")
+        }
+        self.addArrangedSubview(PreferencesSection(title: localizedString("Usage history"), accessory: self.historyControl, [self.historyView()]))
+        
         self.addArrangedSubview(PreferencesSection(title: localizedString("Connectivity history"), [self.connectivityView()]))
         
         let splitView = NSStackView()
@@ -121,6 +127,7 @@ internal class Preview: PreviewWrapper {
         self.subviews.forEach { $0.removeFromSuperview() }
         self.chart = nil
         self.grid = nil
+        self.historyControl = nil
         self.downloadRow = nil
         self.uploadRow = nil
         self.totalUploadField = nil
@@ -338,6 +345,7 @@ internal class Preview: PreviewWrapper {
             self.latestUsage = value
             self.chartHistory.append(upload: Double(value.bandwidth.upload), download: Double(value.bandwidth.download), at: date)
             self.chart?.historyUpdated()
+            self.historyControl?.updateHistory()
             guard self.contentLoaded else { return }
             self.renderUsage(value)
         })

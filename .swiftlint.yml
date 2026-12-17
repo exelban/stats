@@ -68,6 +68,7 @@ identifier_name:
     - _values
     - _writeTS
     - LineChartHistory
+    - PreviewRanges
     - SpeedPictogramColor
     - SensorsWidgetValue
     - access_token

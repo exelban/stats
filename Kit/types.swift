@@ -397,6 +397,14 @@ public var LineChartHistory: [KeyValue_p] = [
     KeyValue_t(key: "600", value: "10 minutes")
 ]
 
+internal let PreviewRanges: [KeyValue_t] = [
+    KeyValue_t(key: "0", value: "Live"),
+    KeyValue_t(key: "1", value: "1h"),
+    KeyValue_t(key: "6", value: "6h"),
+    KeyValue_t(key: "12", value: "12h"),
+    KeyValue_t(key: "24", value: "24h")
+]
+
 public struct SizeUnit: KeyValue_p, Equatable {
     public let key: String
     public let value: String

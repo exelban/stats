@@ -40,6 +40,7 @@ internal class Preview: PreviewWrapper {
     private var aneLineChart: LineChartView? = nil
     private var memoryLineChart: LineChartView? = nil
     private var fpsLineChart: LineChartView? = nil
+    private var historyControl: PreviewHistoryControl? = nil
     
     private var selectedGPU: String {
         Store.shared.string(key: "\(self.module.stringValue)_gpu", defaultValue: "")
@@ -52,37 +53,44 @@ internal class Preview: PreviewWrapper {
     public override func loadContent() {
         self.addArrangedSubview(PreferencesSection([self.quickView()]))
         
-        let (historyView, historyChart) = self.historyView(self.utilizationHistory)
+        let (historyView, historyChart) = self.historyView(self.utilizationHistory, title: localizedString("GPU utilization"))
         self.utilizationLineChart = historyChart
         
-        let (aneHistoryView, aneHistoryChart) = self.historyView(self.aneHistory)
+        let (aneHistoryView, aneHistoryChart) = self.historyView(self.aneHistory, title: localizedString("ANE utilization"))
         self.aneLineChart = aneHistoryChart
         
-        let (memoryHistoryView, memoryHistoryChart) = self.historyView(self.memoryHistory)
+        let (memoryHistoryView, memoryHistoryChart) = self.historyView(self.memoryHistory, title: localizedString("Memory usage"))
         memoryHistoryChart.setLegend(x: true, y: false)
         memoryHistoryChart.setToolTipFunc { v in
             return Units(bytes: Int64(v.value)).getReadableMemory(style: .memory)
         }
         self.memoryLineChart = memoryHistoryChart
         
-        let (fpsHistoryView, fpsHistoryChart) = self.historyView(self.fpsHistory)
+        let (fpsHistoryView, fpsHistoryChart) = self.historyView(self.fpsHistory, title: "FPS")
         fpsHistoryChart.setSuffix(" fps")
         self.fpsLineChart = fpsHistoryChart
         
         let firstSplitView = NSStackView()
         firstSplitView.orientation = .horizontal
         firstSplitView.distribution = .fillEqually
-        firstSplitView.addArrangedSubview(PreferencesSection(title: localizedString("GPU utilization history"), [historyView]))
-        firstSplitView.addArrangedSubview(PreferencesSection(title: localizedString("Memory usage history"), [memoryHistoryView]))
+        firstSplitView.addArrangedSubview(historyView)
+        firstSplitView.addArrangedSubview(memoryHistoryView)
         
         let secondSplitView = NSStackView()
         secondSplitView.orientation = .horizontal
         secondSplitView.distribution = .fillEqually
-        secondSplitView.addArrangedSubview(PreferencesSection(title: localizedString("ANE utilization history"), [aneHistoryView]))
-        secondSplitView.addArrangedSubview(PreferencesSection(title: localizedString("FPS history"), [fpsHistoryView]))
+        secondSplitView.addArrangedSubview(aneHistoryView)
+        secondSplitView.addArrangedSubview(fpsHistoryView)
         
-        self.addArrangedSubview(firstSplitView)
-        self.addArrangedSubview(secondSplitView)
+        self.historyControl = PreviewHistoryControl(self.module, reader: InfoReader.self) { [weak self] history in
+            guard let self else { return }
+            let id = self.latestLoad?.historyID ?? ""
+            self.utilizationLineChart?.setHistory(history, field: "\(id).utilization")
+            self.aneLineChart?.setHistory(history, field: "\(id).ane")
+            self.memoryLineChart?.setHistory(history, field: "\(id).memory")
+            self.fpsLineChart?.setHistory(history, field: "\(id).fps")
+        }
+        self.addArrangedSubview(PreferencesSection(title: localizedString("Usage history"), accessory: self.historyControl, [firstSplitView, secondSplitView]))
         #if arch(arm64)
         self.addArrangedSubview(self.topProcesses())
         #endif
@@ -106,6 +114,7 @@ internal class Preview: PreviewWrapper {
         self.aneLineChart = nil
         self.memoryLineChart = nil
         self.fpsLineChart = nil
+        self.historyControl = nil
         self.initialized = false
         self.initializedProcesses = false
     }
@@ -182,14 +191,15 @@ internal class Preview: PreviewWrapper {
         return view
     }
     
-    private func historyView(_ history: LineChartData) -> (NSView, LineChartView) {
+    private func historyView(_ history: LineChartData, title: String) -> (NSView, LineChartView) {
         let view: NSStackView = NSStackView()
         view.orientation = .vertical
-        view.distribution = .fillEqually
-        view.spacing = Constants.Settings.margin*2
-        view.heightAnchor.constraint(equalToConstant: 140).isActive = true
+        view.distribution = .fill
+        view.spacing = Constants.Settings.margin
+        view.addArrangedSubview(LabelField(title))
         
         let chart = LineChartView(history: history)
+        chart.heightAnchor.constraint(equalToConstant: 140).isActive = true
         chart.setLegend(x: true, y: true)
         view.addArrangedSubview(chart)
         
@@ -246,7 +256,9 @@ internal class Preview: PreviewWrapper {
     internal func loadCallback(_ value: GPU_Info) {
         let date = Date()
         DispatchQueue.main.async(execute: {
+            let changed = self.latestLoad?.historyID != value.historyID
             self.latestLoad = value
+            self.historyControl?.updateHistory(refresh: changed)
             if let value = value.utilization {
                 self.utilizationHistory.append(DoubleValue(value, at: date))
                 self.utilizationLineChart?.historyUpdated()

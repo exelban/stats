@@ -224,7 +224,7 @@ public class DB {
             }
         } else if let object = object as? [String: Any] {
             for (key, value) in object {
-                self.historyValues(value, path: "\(path)/field:\(self.historyPath(key))", values: &values)
+                self.historyValues(value, path: "\(path)/field:\(DB.historyPath(key))", values: &values)
             }
         } else if let array = object as? [Any] {
             let identifiers = array.map{ ($0 as? [String: Any]).flatMap{ self.historyIdentity($0) } }
@@ -235,7 +235,7 @@ public class DB {
                 if value is [String: Any] {
                     // Ambiguous objects remain in the snapshot without combining unrelated measurements.
                     guard let identifier = identifiers[index], counts[identifier] == 1 else { continue }
-                    self.historyValues(value, path: "\(path)/item:\(self.historyPath(identifier))", values: &values)
+                    self.historyValues(value, path: "\(path)/item:\(DB.historyPath(identifier))", values: &values)
                 } else {
                     self.historyValues(value, path: "\(path)/index:\(index)", values: &values)
                 }
@@ -243,7 +243,7 @@ public class DB {
         }
     }
     
-    private func historyPath(_ value: String) -> String {
+    internal static func historyPath(_ value: String) -> String {
         // Segment types distinguish fields, array indices and device identities.
         value.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
     }

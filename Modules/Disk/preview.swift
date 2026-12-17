@@ -24,6 +24,7 @@ internal class Preview: PreviewWrapper {
     private var circle: PieChartView? = nil
     private var bar: BarChartView? = nil
     private var chart: NetworkChartView? = nil
+    private var historyControl: PreviewHistoryControl? = nil
     
     private var usedField: NSTextField? = nil
     private var freeField: NSTextField? = nil
@@ -104,7 +105,12 @@ internal class Preview: PreviewWrapper {
         self.addArrangedSubview(allDisks)
         self.allDisks = allDisks
         
-        self.addArrangedSubview(PreferencesSection(title: localizedString("Read / Write history"), [self.historyView()]))
+        self.historyControl = PreviewHistoryControl(self.module, reader: ActivityReader.self) { [weak self] history in
+            guard let self else { return }
+            let id = self.latestActivity?.uuid ?? self.main?.id ?? ""
+            self.chart?.setHistory(history, upload: "\(id).write", download: "\(id).read")
+        }
+        self.addArrangedSubview(PreferencesSection(title: localizedString("Read / Write history"), accessory: self.historyControl, [self.historyView()]))
         
         let splitView = NSStackView()
         splitView.orientation = .horizontal
@@ -133,6 +139,7 @@ internal class Preview: PreviewWrapper {
         self.circle = nil
         self.bar = nil
         self.chart = nil
+        self.historyControl = nil
         self.usedField = nil
         self.freeField = nil
         self.readState = nil
@@ -562,7 +569,9 @@ internal class Preview: PreviewWrapper {
         let date = Date()
         DispatchQueue.main.async(execute: {
             guard let update = value.first(where: { $0.uuid == self.main?.id }) ?? value.first(where: { $0.root }) else { return }
+            let changed = self.latestActivity?.uuid != update.uuid
             self.latestActivity = update
+            self.historyControl?.updateHistory(refresh: changed)
             self.chartHistory.append(upload: Double(update.activity.write), download: Double(update.activity.read), at: date)
             self.chart?.historyUpdated()
             guard self.contentLoaded else { return }

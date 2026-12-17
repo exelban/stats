@@ -75,7 +75,7 @@ enum WiFiLocationAuthorization: String, Codable {
     case notDetermined, denied, authorized
 }
 
-public struct Network_Usage: Codable, RemoteType {
+public struct Network_Usage: Codable, RemoteType, HistoryValues {
     var bandwidth: Bandwidth = Bandwidth()
     var total: Bandwidth = Bandwidth()
     var lastReset: Date? = Date()
@@ -91,6 +91,10 @@ public struct Network_Usage: Codable, RemoteType {
     
     var wifiDetails: Network_wifi = Network_wifi()
     var wifiLocationAuthorization: WiFiLocationAuthorization?
+    
+    public var historyValues: [String: Double] {
+        ["upload": Double(self.bandwidth.upload), "download": Double(self.bandwidth.download)]
+    }
     
     mutating func reset() {
         self.bandwidth = Bandwidth()
@@ -188,7 +192,7 @@ public class Network: Module {
         )
         guard self.available else { return }
         
-        self.usageReader = UsageReader(.network) { [weak self] value in
+        self.usageReader = UsageReader(.network, history: true) { [weak self] value in
             guard let self, var value else { return }
             // The reader replays its saved snapshot during initialization.
             if self.usageReader == nil { value.bandwidth = Bandwidth() }

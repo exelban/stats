@@ -88,7 +88,7 @@ public struct drive: Codable {
     }
 }
 
-public class Disks: Codable, RemoteType {
+public class Disks: Codable, RemoteType, HistoryValues {
     private var queue: DispatchQueue = DispatchQueue(label: "eu.exelban.Stats.Disk.SynchronizedArray")
     private var _array: [drive] = []
     public var array: [drive] {
@@ -116,6 +116,15 @@ public class Disks: Codable, RemoteType {
     
     public var count: Int {
         self.queue.sync { self._array.count }
+    }
+    
+    public var historyValues: [String: Double] {
+        var values: [String: Double] = [:]
+        for disk in self.array {
+            values["\(disk.uuid).read"] = Double(disk.activity.read)
+            values["\(disk.uuid).write"] = Double(disk.activity.write)
+        }
+        return values
     }
     
     public func first(where predicate: (drive) -> Bool) -> drive? {
@@ -250,7 +259,7 @@ public class Disk: Module {
                 self?.capacityCallback(value)
             }
         }
-        self.activityReader = ActivityReader(.disk) { [weak self] value in
+        self.activityReader = ActivityReader(.disk, history: true) { [weak self] value in
             if let value {
                 self?.activityCallback(value)
             }

@@ -61,6 +61,7 @@ internal class Preview: PreviewWrapper {
     private var circle: PieChartView? = nil
     private var bar: BarChartView? = nil
     private var loadLineChart: LineChartView? = nil
+    private var historyControl: PreviewHistoryControl? = nil
     
     private var systemField: NSTextField? = nil
     private var userField: NSTextField? = nil
@@ -87,7 +88,12 @@ internal class Preview: PreviewWrapper {
     
     public override func loadContent() {
         self.addArrangedSubview(PreferencesSection([self.totalView()]))
-        self.addArrangedSubview(PreferencesSection(title: localizedString("Usage history"), [self.historyView()]))
+        
+        self.historyControl = PreviewHistoryControl(self.module, reader: LoadReader.self) { [weak self] history in
+            self?.loadLineChart?.setHistory(history, field: "usage")
+        }
+        self.addArrangedSubview(PreferencesSection(title: localizedString("Usage history"), accessory: self.historyControl, [self.historyView()]))
+        
         self.addArrangedSubview(PreferencesSection(title: localizedString("Load per core"), [self.coresView()]))
         
         let splitView = NSStackView()
@@ -120,6 +126,7 @@ internal class Preview: PreviewWrapper {
         self.circle = nil
         self.bar = nil
         self.loadLineChart = nil
+        self.historyControl = nil
         self.systemField = nil
         self.userField = nil
         self.idleField = nil
@@ -381,6 +388,7 @@ internal class Preview: PreviewWrapper {
             self.latestLoad = value
             self.chartHistory.append(sample)
             self.loadLineChart?.historyUpdated()
+            self.historyControl?.updateHistory()
             guard self.contentLoaded else { return }
             self.renderLoad(value)
         })

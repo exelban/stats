@@ -39,6 +39,14 @@ public protocol ReaderInternal_p {
     func read()
 }
 
+public protocol HistoryValues {
+    var historyValues: [String: Double] { get }
+}
+
+internal func readerName(_ type: AnyClass) -> String {
+    String(NSStringFromClass(type).split(separator: ".").last ?? "unknown")
+}
+
 open class Reader<T: Codable>: NSObject, ReaderInternal_p {
     public var log: NextLog {
         NextLog.shared.copy(category: "\(String(describing: self))")
@@ -50,7 +58,7 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
         set { self.valueQueue.sync { self._value = newValue } }
     }
     public var name: String {
-        String(NSStringFromClass(type(of: self)).split(separator: ".").last ?? "unknown")
+        readerName(type(of: self))
     }
     
     public var interval: Double? = nil
@@ -149,7 +157,12 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
             guard elapsed > 0, elapsed <= interval * 3 else { return }
             guard abs(date.timeIntervalSince(previous.date) - elapsed) < max(interval, 1) else { return }
             
-            DB.shared.recordHistory(key: "\(self.module.stringValue)@\(self.name)", value: value, at: date, duration: elapsed)
+            let key = "\(self.module.stringValue)@\(self.name)"
+            if let sample = value as? HistoryValues {
+                DB.shared.recordHistory(key: key, value: sample.historyValues, at: date, duration: elapsed)
+            } else {
+                DB.shared.recordHistory(key: key, value: value, at: date, duration: elapsed)
+            }
         }
     }
     
