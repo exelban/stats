@@ -511,7 +511,12 @@ public class SystemStats {
         case "disable":
             self.disableControl()
         case "sleep":
-            self.sleep()
+            self.mqtt.controlAck(cmd) {
+                DispatchQueue.main.async {
+                    self.sleep()
+                }
+            }
+            return
         case "restart-client":
             self.mqtt.controlAck(cmd) {
                 DispatchQueue.main.async {
