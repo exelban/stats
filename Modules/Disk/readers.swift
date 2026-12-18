@@ -239,27 +239,10 @@ internal class ActivityReader: Reader<Disks> {
                 let media = DADiskCopyIOMedia(disk)
                 guard media != 0 else { continue }
                 defer { IOObjectRelease(media) }
-                guard let driver = getDeviceIOParent(media) else { continue }
-                defer { IOObjectRelease(driver) }
-                var id: UInt64 = 0
-                guard IORegistryEntryGetRegistryEntryID(driver, &id) == KERN_SUCCESS else { continue }
+                guard let drivers = getDeviceIODrivers(media) else { continue }
+                defer { drivers.values.forEach { IOObjectRelease($0) } }
                 
-                if let value = values[id] {
-                    d.activity = value
-                    continue
-                }
-                
-                let property = IORegistryEntryCreateCFProperty(driver, kIOBlockStorageDriverStatisticsKey as CFString, kCFAllocatorDefault, 0)
-                let counters = property?.takeRetainedValue() as? NSDictionary
-                let time = DispatchTime.now().uptimeNanoseconds
-                let previous = self.samples[id]
-                let elapsed = previous.map { time > $0.time ? Double(time - $0.time) / 1_000_000_000 : 0 } ?? 0
-                
-                let read = ActivityReader.activity(counters?.object(forKey: kIOBlockStorageDriverStatisticsBytesReadKey), previous: previous?.read, elapsed: elapsed)
-                let write = ActivityReader.activity(counters?.object(forKey: kIOBlockStorageDriverStatisticsBytesWrittenKey), previous: previous?.write, elapsed: elapsed)
-                d.activity = stats(read: read.rate, write: write.rate, readBytes: Int64(clamping: read.bytes ?? 0), writeBytes: Int64(clamping: write.bytes ?? 0))
-                self.samples[id] = (read.bytes, write.bytes, time)
-                values[id] = d.activity
+                d.activity = ActivityReader.volumeActivity(drivers, values: &values, sample: self.driverActivity)
             }
         }
         
@@ -267,6 +250,38 @@ internal class ActivityReader: Reader<Disks> {
         self.samples = self.samples.filter { values[$0.key] != nil }
         self.list = list
         self.callback(list)
+    }
+    
+    private func driverActivity(_ id: UInt64, _ driver: io_registry_entry_t) -> stats {
+        let property = IORegistryEntryCreateCFProperty(driver, kIOBlockStorageDriverStatisticsKey as CFString, kCFAllocatorDefault, 0)
+        let counters = property?.takeRetainedValue() as? NSDictionary
+        let time = DispatchTime.now().uptimeNanoseconds
+        let previous = self.samples[id]
+        let elapsed = previous.map { time > $0.time ? Double(time - $0.time) / 1_000_000_000 : 0 } ?? 0
+        
+        let read = ActivityReader.activity(counters?.object(forKey: kIOBlockStorageDriverStatisticsBytesReadKey), previous: previous?.read, elapsed: elapsed)
+        let write = ActivityReader.activity(counters?.object(forKey: kIOBlockStorageDriverStatisticsBytesWrittenKey), previous: previous?.write, elapsed: elapsed)
+        self.samples[id] = (read.bytes, write.bytes, time)
+        return stats(read: read.rate, write: write.rate, readBytes: Int64(clamping: read.bytes ?? 0), writeBytes: Int64(clamping: write.bytes ?? 0))
+    }
+    
+    internal static func volumeActivity(_ drivers: [UInt64: io_registry_entry_t], values: inout [UInt64: stats], sample: (UInt64, io_registry_entry_t) -> stats) -> stats {
+        func sum(_ lhs: Int64, _ rhs: Int64) -> Int64 {
+            let (value, overflow) = lhs.addingReportingOverflow(rhs)
+            return overflow ? Int64.max : value
+        }
+        
+        var total = stats()
+        for (id, driver) in drivers {
+            let value = values[id] ?? sample(id, driver)
+            values[id] = value
+            
+            total.read = sum(total.read, value.read)
+            total.write = sum(total.write, value.write)
+            total.readBytes = sum(total.readBytes, value.readBytes)
+            total.writeBytes = sum(total.writeBytes, value.writeBytes)
+        }
+        return total
     }
     
     internal static func activity(_ value: Any?, previous: UInt64?, elapsed: Double) -> (bytes: UInt64?, rate: Int64) {
@@ -284,14 +299,14 @@ internal class ActivityReader: Reader<Disks> {
     }
 }
 
-// Returns a retained driver only when all ancestor branches resolve to one driver.
-internal func getDeviceIOParent(_ media: io_registry_entry_t) -> io_registry_entry_t? {
+// Returns retained storage drivers keyed by registry entry ID.
+private func getDeviceIODrivers(_ media: io_registry_entry_t) -> [UInt64: io_registry_entry_t]? {
     IOObjectRetain(media)
     
     var entries = [media]
     defer { entries.forEach { IOObjectRelease($0) } }
     var visited: Set<UInt64> = []
-    var driver: io_registry_entry_t?
+    var drivers: [UInt64: io_registry_entry_t] = [:]
     var index = 0
     
     while index < entries.count {
@@ -303,8 +318,7 @@ internal func getDeviceIOParent(_ media: io_registry_entry_t) -> io_registry_ent
         guard visited.count <= 256 else { return nil }
         
         if IOObjectConformsTo(entry, kIOBlockStorageDriverClass) != 0 {
-            guard driver == nil else { return nil }
-            driver = entry
+            drivers[id] = entry
             continue
         }
         
@@ -319,9 +333,8 @@ internal func getDeviceIOParent(_ media: io_registry_entry_t) -> io_registry_ent
         guard IOIteratorIsValid(iterator) != 0 else { return nil }
     }
     
-    guard let driver else { return nil }
-    IOObjectRetain(driver)
-    return driver
+    drivers.values.forEach { IOObjectRetain($0) }
+    return drivers
 }
 
 private func driveIdentityChanged(_ d: drive, _ url: URL, _ disk: DADisk) -> Bool {
