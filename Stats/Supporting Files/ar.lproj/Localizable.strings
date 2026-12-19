@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "فتح إعدادات الوحدة";
 "Update interval" = "فاصل التحديث";
+"Live" = "مباشر";
 "Usage history" = "سجل الاستخدام";
 "Details" = "التفاصيل";
 "Top processes" = "أعلى العمليات";

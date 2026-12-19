@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Modül ayarlarını aç";
 "Update interval" = "Güncelleme aralığı";
+"Live" = "Canlı";
 "Usage history" = "Kullanım geçmişi";
 "Details" = "Ayrıntılar";
 "Top processes" = "En yoğun işlemler";

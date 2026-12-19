@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "모듈 설정 열기";
 "Update interval" = "업데이트 주기";
+"Live" = "실시간";
 "Usage history" = "사용 기록";
 "Details" = "세부 사항";
 "Top processes" = "상위 프로세스";

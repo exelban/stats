@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "打開模組設定";
 "Update interval" = "更新頻率";
+"Live" = "即時";
 "Usage history" = "負載歷程記錄";
 "Details" = "詳細資訊";
 "Top processes" = "高占用程序";

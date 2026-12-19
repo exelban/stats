@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Avaa moduulin asetukset";
 "Update interval" = "Päivitysväli";
+"Live" = "Reaaliajassa";
 "Usage history" = "Käytön historia";
 "Details" = "Tiedot";
 "Top processes" = "Eniten kuormittavat prosessit";

@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Modul beállításainak megnyitása";
 "Update interval" = "Frissítési időköz";
+"Live" = "Élő";
 "Usage history" = "Használati előzmények";
 "Details" = "Részletek";
 "Top processes" = "Top folyamatok";

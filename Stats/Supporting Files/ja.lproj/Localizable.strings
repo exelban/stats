@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "このモジュールの設定を開く";
 "Update interval" = "更新間隔";
+"Live" = "リアルタイム";
 "Usage history" = "履歴";
 "Details" = "詳細";
 "Top processes" = "上位のプロセス";

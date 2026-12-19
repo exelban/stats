@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Öppna modulinställningar";
 "Update interval" = "Uppdateringsintervall";
+"Live" = "Realtid";
 "Usage history" = "Användningshistorik";
 "Details" = "Detaljer";
 "Top processes" = "Topprocesser";

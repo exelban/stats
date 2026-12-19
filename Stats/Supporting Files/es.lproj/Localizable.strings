@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Abrir la configuración del módulo";
 "Update interval" = "Intervalo de actualización";
+"Live" = "En vivo";
 "Usage history" = "Historial de uso";
 "Details" = "Detalles";
 "Top processes" = "Procesos principales";

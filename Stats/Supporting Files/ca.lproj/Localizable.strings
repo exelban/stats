@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Obre la configuració del mòdul";
 "Update interval" = "Freqüència de refresc";
+"Live" = "En directe";
 "Usage history" = "Historial d'ús";
 "Details" = "Detalls";
 "Top processes" = "Processos principals";

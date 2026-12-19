@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Odpri nastavitve modula";
 "Update interval" = "Interval posodabljanja";
+"Live" = "V živo";
 "Usage history" = "Zgodovina uporabe";
 "Details" = "Podrobnosti";
 "Top processes" = "Najaktivnejši procesi";

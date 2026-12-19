@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Mở cài đặt module";
 "Update interval" = "Khoảng thời gian cập nhật";
+"Live" = "Thời gian thực";
 "Usage history" = "Lịch sử sử dụng";
 "Details" = "Chi tiết";
 "Top processes" = "Các tiến trình hàng đầu";

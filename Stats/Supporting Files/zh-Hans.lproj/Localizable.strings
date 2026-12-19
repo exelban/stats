@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "打开模块设置";
 "Update interval" = "更新间隔";
+"Live" = "实时";
 "Usage history" = "负载历史";
 "Details" = "详细信息";
 "Top processes" = "高占用进程";

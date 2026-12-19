@@ -252,6 +252,7 @@
 // Module Kit
 "Open module settings" = "Otevřít nastavení modulu";
 "Update interval" = "Interval aktualizace";
+"Live" = "Živě";
 "Usage history" = "Historie použití";
 "Details" = "Detaily";
 "Top processes" = "Nejaktivnější procesy";
