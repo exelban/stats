@@ -613,11 +613,7 @@ internal class Popup: PopupWrapper {
         }
         
         if let view = self.publicIPv6View {
-            #if DEBUG
-            let publicIPv6: String? = "2001:0db8:1234:5678:9abc:def0:1234:5678"
-            #else
             let publicIPv6 = value.raddr.v6
-            #endif
             if let addr = publicIPv6 {
                 if view.superview == nil {
                     self.addressView?.addArrangedSubview(view)
