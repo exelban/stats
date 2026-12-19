@@ -826,6 +826,8 @@ extension CGFloat {
 }
 
 public class KeyboardShartcutView: NSStackView {
+    internal static let recordingChanged = Notification.Name("popupShortcutRecordingChanged")
+    
     private let callback: (_ value: [UInt16]) -> Void
     private let modifierKeys: [UInt16]?
     
@@ -836,10 +838,9 @@ public class KeyboardShartcutView: NSStackView {
     private var startButton: NSButton? = nil
     private var stopButton: NSButton? = nil
     
-    private var recording: Bool = false
     private var keyCodes: [UInt16] = []
     private var value: [UInt16] = []
-    private var interaction: Bool = false
+    private var pendingValue: [UInt16] = []
     private var monitor: Any? = nil
     
     public init(callback: @escaping (_ value: [UInt16]) -> Void, value: [UInt16], modifierKeys: [UInt16]? = nil) {
@@ -865,11 +866,6 @@ public class KeyboardShartcutView: NSStackView {
         self.valueField = valueField
         self.startButton = startButton
         self.stopButton = stopButton
-        
-        self.monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
-            self?.handleKeyEvent(event)
-            return event
-        }
     }
     
     required init?(coder: NSCoder) {
@@ -877,14 +873,31 @@ public class KeyboardShartcutView: NSStackView {
     }
     
     deinit {
-        if let monitor = self.monitor {
-            NSEvent.removeMonitor(monitor)
-        }
+        self.removeMonitor()
+    }
+    
+    public override func viewDidHide() {
+        super.viewDidHide()
+        self.cancelListening()
+    }
+    
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if self.window == nil { self.cancelListening() }
     }
     
     @objc private func startListening() {
+        guard let window = self.window, self.monitor == nil else { return }
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+            guard let self, event.window == self.window else { return event }
+            self.handleKeyEvent(event)
+            return self.modifierKeys == nil && event.type == .keyDown ? nil : event
+        }
+        guard let monitor else { return }
+        self.monitor = monitor
+        NotificationCenter.default.addObserver(self, selector: #selector(self.cancelListening), name: NSWindow.didResignKeyNotification, object: window)
         if self.modifierKeys == nil {
-            guard AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) else { return }
+            NotificationCenter.default.post(name: Self.recordingChanged, object: true)
         }
         if let btn = self.stopButton {
             self.startButton?.removeFromSuperview()
@@ -892,49 +905,61 @@ public class KeyboardShartcutView: NSStackView {
         }
         self.valueField?.stringValue = localizedString("Listening...")
         self.keyCodes = []
-        self.recording = true
+        self.pendingValue = []
     }
     
     @objc private func stopListening() {
+        self.value = self.pendingValue
+        self.callback(self.value)
+        self.cancelListening()
+    }
+    
+    @objc private func cancelListening() {
+        guard self.monitor != nil else { return }
+        self.removeMonitor()
         if let btn = self.startButton {
             self.stopButton?.removeFromSuperview()
             self.addArrangedSubview(btn)
         }
-        
-        if self.keyCodes.isEmpty && !self.interaction {
-            self.value = []
-            self.valueField?.stringValue = localizedString("Disabled")
+        self.valueField?.stringValue = self.value.isEmpty ? localizedString("Disabled") : self.parseValue(self.value)
+    }
+    
+    private func removeMonitor() {
+        guard let monitor = self.monitor else { return }
+        NSEvent.removeMonitor(monitor)
+        self.monitor = nil
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        if self.modifierKeys == nil {
+            NotificationCenter.default.post(name: Self.recordingChanged, object: false)
         }
-        
-        self.recording = false
-        self.interaction = false
-        self.callback(self.value)
     }
     
     private func handleKeyEvent(_ event: NSEvent) {
-        guard self.recording else { return }
+        if self.pendingValue.isEmpty { self.pendingValue = self.value }
         if self.modifierKeys != nil && event.type != .flagsChanged { return }
-        self.interaction = true
         
-        if event.type == .flagsChanged {
-            let previousCount = self.keyCodes.count
-            self.keyCodes = []
-            if event.modifierFlags.contains(.control) { self.keyCodes.append(59) }
-            if event.modifierFlags.contains(.shift) { self.keyCodes.append(60) }
-            if event.modifierFlags.contains(.command) { self.keyCodes.append(55) }
-            if event.modifierFlags.contains(.option) { self.keyCodes.append(58) }
-            if let modifierKeys = self.modifierKeys,
-               !self.keyCodes.isEmpty,
-               self.keyCodes.count >= previousCount,
-               self.keyCodes.allSatisfy({ modifierKeys.contains($0) }) {
-                self.value = self.keyCodes
+        let previousCount = self.keyCodes.count
+        self.keyCodes = []
+        if event.modifierFlags.contains(.control) { self.keyCodes.append(59) }
+        if event.modifierFlags.contains(.shift) { self.keyCodes.append(60) }
+        if event.modifierFlags.contains(.command) { self.keyCodes.append(55) }
+        if event.modifierFlags.contains(.option) { self.keyCodes.append(58) }
+        
+        if let modifierKeys = self.modifierKeys {
+            if !self.keyCodes.isEmpty && self.keyCodes.count >= previousCount && self.keyCodes.allSatisfy({ modifierKeys.contains($0) }) {
+                self.pendingValue = self.keyCodes
             }
         } else if event.type == .keyDown {
             self.keyCodes.append(event.keyCode)
-            self.value = self.keyCodes
+            guard PopupHotKey(self.keyCodes) != nil else {
+                self.pendingValue = self.value
+                self.valueField?.stringValue = localizedString("Unavailable")
+                return
+            }
+            self.pendingValue = self.keyCodes
         }
         
-        let list = self.modifierKeys != nil || self.keyCodes.isEmpty ? self.value : self.keyCodes
+        let list = self.modifierKeys != nil || self.keyCodes.isEmpty ? self.pendingValue : self.keyCodes
         self.valueField?.stringValue = self.parseValue(list)
     }
     

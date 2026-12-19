@@ -11,6 +11,7 @@
 // swiftlint:disable file_length
 
 import Cocoa
+import Carbon
 import ServiceManagement
 import UserNotifications
 import WebKit
@@ -2472,6 +2473,122 @@ public struct UserContext {
             }
         }
         return CFPreferencesCopyAppValue("NSStatusItem Visible FocusModes" as CFString, "com.apple.controlcenter" as CFString) as? Bool ?? false
+    }
+}
+
+internal struct PopupHotKey: Hashable {
+    let keyCode: UInt32
+    let modifiers: UInt32
+    
+    private static let modifierFlags: [UInt16: Int] = [59: controlKey, 60: shiftKey, 55: cmdKey, 58: optionKey]
+    private static let functionKeys: Set<Int> = [
+        kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+        kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20
+    ]
+    
+    init?(_ binding: [UInt16]) {
+        guard let key = binding.last, key < 128, !(54...63).contains(key) else { return nil }
+        
+        var flags = 0
+        for code in binding.dropLast() {
+            guard let flag = Self.modifierFlags[code], flags & flag == 0 else { return nil }
+            flags |= flag
+        }
+        guard flags & (controlKey | cmdKey | optionKey) != 0 || Self.functionKeys.contains(Int(key)) else { return nil }
+        
+        self.keyCode = UInt32(key)
+        self.modifiers = UInt32(flags)
+    }
+}
+
+public final class PopupHotKeys {
+    private static let signature: OSType = 0x53746174 // Stat
+    private let modules: [Module]
+    private var handler: EventHandlerRef?
+    private var hotKeys: [EventHotKeyRef] = []
+    private var recording: Bool = false
+    
+    public init(modules: [Module]) {
+        self.modules = modules
+        
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            var id = EventHotKeyID()
+            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            guard let context, status == noErr, id.signature == PopupHotKeys.signature else { return OSStatus(eventNotHandledErr) }
+            
+            Unmanaged<PopupHotKeys>.fromOpaque(context).takeUnretainedValue().togglePopup(id.id)
+            return noErr
+        }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &self.handler)
+        guard status == noErr else {
+            error("Failed to install popup hot key handler: \(status)")
+            return
+        }
+        
+        NotificationCenter.default.addObserver(self, selector: #selector(self.moduleChanged), name: .toggleModule, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.moduleChanged), name: .toggleWidget, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.moduleChanged), name: .pause, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.recordingChanged), name: KeyboardShartcutView.recordingChanged, object: nil)
+        self.refresh()
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+        self.unregister()
+        if let handler = self.handler {
+            RemoveEventHandler(handler)
+        }
+    }
+    
+    @objc private func moduleChanged() {
+        DispatchQueue.main.async { [weak self] in
+            self?.refresh()
+        }
+    }
+    
+    @objc private func recordingChanged(_ notification: Notification) {
+        guard let recording = notification.object as? Bool else { return }
+        self.recording = recording
+        self.refresh()
+    }
+    
+    private func unregister() {
+        self.hotKeys.forEach { UnregisterEventHotKey($0) }
+        self.hotKeys.removeAll()
+    }
+    
+    private func refresh() {
+        self.unregister()
+        guard self.handler != nil, !self.recording else { return }
+        
+        var registered: Set<PopupHotKey> = []
+        for module in self.modules where module.enabled {
+            guard let shortcut = PopupHotKey(module.popupKeyboardShortcut),
+                  module.menuBar.widgets.contains(where: { $0.isActive }),
+                  registered.insert(shortcut).inserted else { continue }
+            
+            let id = EventHotKeyID(signature: Self.signature, id: UInt32(module.moduleType.rawValue))
+            var hotKey: EventHotKeyRef?
+            let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &hotKey)
+            guard status == noErr, let hotKey else {
+                error("Failed to register \(module.name) popup hot key: \(status)")
+                continue
+            }
+            self.hotKeys.append(hotKey)
+        }
+    }
+    
+    private func togglePopup(_ id: UInt32) {
+        guard let module = self.modules.first(where: { $0.enabled && $0.moduleType.rawValue == Int(id) }),
+              let widget = module.menuBar.widgets.first(where: { $0.isActive }),
+              let window = widget.item.window else { return }
+        
+        NotificationCenter.default.post(name: .togglePopup, object: nil, userInfo: [
+            "module": module.name,
+            "widget": widget.type,
+            "origin": window.frame.origin,
+            "center": window.frame.width/2
+        ])
     }
 }
 
