@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU-gebruiksdrempel"; // gemma4:31b
 "GPU usage is" = "GPU-gebruik is %0"; // gemma4:31b
 "ANE utilization" = "ANE-benutting"; // qwen3.8:27b
-"ANE utilization history" = "ANE-benuttingsverloop"; // qwen3.8:27b
-"FPS history" = "FPS-geschiedenis"; // qwen3.8:27b
-"GPU utilization history" = "GPU-gebruiksgeschiedenis"; // qwen3.8:27b
 "Memory usage history" = "Geheugengebruiksgeschiedenis";
 
 // RAM

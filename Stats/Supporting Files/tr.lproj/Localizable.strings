@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU kullanım eşiği";
 "GPU usage is" = "GPU kullanımı %0";
 "ANE utilization" = "ANE kullanımı"; // qwen3.8:27b
-"ANE utilization history" = "ANE kullanım geçmişi"; // qwen3.8:27b
-"FPS history" = "FPS geçmişi"; // qwen3.8:27b
-"GPU utilization history" = "GPU kullanım geçmişi"; // qwen3.8:27b
 "Memory usage history" = "Bellek kullanım geçmişi";
 
 // RAM

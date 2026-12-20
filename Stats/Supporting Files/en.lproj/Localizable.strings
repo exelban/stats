@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU usage threshold";
 "GPU usage is" = "GPU usage is %0";
 "ANE utilization" = "ANE utilization";
-"ANE utilization history" = "ANE utilization history";
-"FPS history" = "FPS history";
-"GPU utilization history" = "GPU utilization history";
 "Memory usage history" = "Memory usage history";
 
 // RAM

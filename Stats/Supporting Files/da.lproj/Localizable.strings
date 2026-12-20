@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Grænseværdi for GPU brug";
 "GPU usage is" = "GPU brug er %0";
 "ANE utilization" = "ANE-udnyttelse"; // qwen3.8:27b
-"ANE utilization history" = "ANE-udnyttelsehistorik"; // qwen3.8:27b
-"FPS history" = "FPS-historik"; // qwen3.8:27b
-"GPU utilization history" = "GPU-udnyttelsesgradshistorik"; // qwen3.8:27b
 "Memory usage history" = "Historik over hukommelsesforbrug";
 
 // RAM

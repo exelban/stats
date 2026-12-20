@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU使用率のしきい値"; // gemma4:31b
 "GPU usage is" = "GPU使用率は%0です"; // gemma4:31b
 "ANE utilization" = "ANE 使用率"; // qwen3.8:27b
-"ANE utilization history" = "ANE 使用率の履歴"; // qwen3.8:27b
-"FPS history" = "FPS履歴"; // qwen3.8:27b
-"GPU utilization history" = "GPU使用率の履歴"; // qwen3.8:27b
 "Memory usage history" = "メモリ使用量の履歴";
 
 // RAM

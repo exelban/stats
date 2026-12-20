@@ -326,9 +326,6 @@
 "GPU usage threshold" = "जीपीयू उपयोग सीमा";
 "GPU usage is" = "जीपीयू उपयोग %0 है";
 "ANE utilization" = "ANE उपयोग"; // qwen3.8:27b
-"ANE utilization history" = "ANE उपयोग इतिहास"; // qwen3.8:27b
-"FPS history" = "FPS इतिहास"; // qwen3.8:27b
-"GPU utilization history" = "GPU उपयोग इतिहास"; // qwen3.8:27b
 "Memory usage history" = "मेमोरी उपयोग इतिहास";
 
 // RAM

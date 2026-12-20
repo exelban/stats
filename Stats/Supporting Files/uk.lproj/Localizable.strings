@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Поріг використання графічного процесора";
 "GPU usage is" = "Використання графічного процесора %0";
 "ANE utilization" = "Використання ANE"; // qwen3.8:27b
-"ANE utilization history" = "Історія використання ANE"; // qwen3.8:27b
-"FPS history" = "Історія FPS"; // qwen3.8:27b
-"GPU utilization history" = "Історія використання GPU"; // qwen3.8:27b
 "Memory usage history" = "Історія використання пам’яті";
 
 // RAM

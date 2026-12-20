@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU ব্যবহারের সীমা";
 "GPU usage is" = "GPU ব্যবহার %0";
 "ANE utilization" = "ANE ব্যবহার"; // qwen3.8:27b
-"ANE utilization history" = "ANE ব্যবহারের ইতিহাস"; // qwen3.8:27b
-"FPS history" = "FPS ইতিহাস"; // qwen3.8:27b
-"GPU utilization history" = "GPU ব্যবহারের ইতিহাস"; // qwen3.8:27b
 "Memory usage history" = "মেমোরি ব্যবহারের ইতিহাস";
 
 // RAM

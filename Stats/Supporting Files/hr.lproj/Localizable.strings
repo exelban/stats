@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Prag korištenja grafičkog procesora";
 "GPU usage is" = "Korištenje grafičkog procesora je %0";
 "ANE utilization" = "Korištenje ANE"; // qwen3.8:27b
-"ANE utilization history" = "Povijest iskorištenosti ANE-a"; // qwen3.8:27b
-"FPS history" = "Povijest FPS-a"; // qwen3.8:27b
-"GPU utilization history" = "Povijest iskorištenosti GPU-a"; // qwen3.8:27b
 "Memory usage history" = "Povijest korištenja memorije";
 
 // RAM

@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Próg wykorzystania GPU";
 "GPU usage is" = "Użycie GPU %0";
 "ANE utilization" = "Wykorzystanie ANE";
-"ANE utilization history" = "Historia wykorzystania ANE";
-"FPS history" = "Historia FPS";
-"GPU utilization history" = "Historia wykorzystania GPU";
 "Memory usage history" = "Historia użycia pamięci";
 
 // RAM

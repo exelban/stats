@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Ngưỡng sử dụng GPU";
 "GPU usage is" = "Sử dụng GPU là %0";
 "ANE utilization" = "Mức sử dụng ANE"; // qwen3.8:27b
-"ANE utilization history" = "Lịch sử mức sử dụng ANE"; // qwen3.8:27b
-"FPS history" = "Lịch sử FPS"; // qwen3.8:27b
-"GPU utilization history" = "Lịch sử sử dụng GPU"; // qwen3.8:27b
 "Memory usage history" = "Lịch sử sử dụng bộ nhớ";
 
 // RAM

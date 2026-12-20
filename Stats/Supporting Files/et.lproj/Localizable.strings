@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU kasutuslävi";
 "GPU usage is" = "GPU kasutus on %0";
 "ANE utilization" = "ANE kasutus"; // qwen3.8:27b
-"ANE utilization history" = "ANE kasutusajalugu"; // qwen3.8:27b
-"FPS history" = "FPS-i ajalugu"; // qwen3.8:27b
-"GPU utilization history" = "GPU kasutuse ajalugu"; // qwen3.8:27b
 "Memory usage history" = "Mälukasutuse ajalugu";
 
 // RAM

@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Ambang batas penggunaan GPU"; // gemma4:31b
 "GPU usage is" = "Penggunaan GPU adalah %0"; // translategemma:4b
 "ANE utilization" = "Pemanfaatan ANE"; // qwen3.8:27b
-"ANE utilization history" = "Riwayat pemanfaatan ANE"; // qwen3.8:27b
-"FPS history" = "Riwayat FPS"; // qwen3.8:27b
-"GPU utilization history" = "Riwayat pemanfaatan GPU"; // qwen3.8:27b
 "Memory usage history" = "Riwayat penggunaan memori";
 
 // RAM

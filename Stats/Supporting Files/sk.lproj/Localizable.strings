@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Prahová hodnota využitia GPU";
 "GPU usage is" = "Využitie GPU je %0";
 "ANE utilization" = "Využitie ANE"; // qwen3.8:27b
-"ANE utilization history" = "História využitia ANE"; // qwen3.8:27b
-"FPS history" = "História FPS"; // qwen3.8:27b
-"GPU utilization history" = "História vyťaženia GPU"; // qwen3.8:27b
 "Memory usage history" = "História využitia pamäte";
 
 // RAM

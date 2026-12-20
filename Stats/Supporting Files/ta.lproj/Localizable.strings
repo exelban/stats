@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU பயன்பாடு வரம்பு";
 "GPU usage is" = "GPU பயன்பாடு %0";
 "ANE utilization" = "ANE பயன்பாடு"; // qwen3.8:27b
-"ANE utilization history" = "ANE பயன்பாட்டு வரலாறு"; // qwen3.8:27b
-"FPS history" = "FPS வரலாறு"; // qwen3.8:27b
-"GPU utilization history" = "GPU பயன்பாட்டு வரலாறு"; // qwen3.8:27b
 "Memory usage history" = "நினைவகப் பயன்பாட்டு வரலாறு";
 
 // RAM

@@ -326,9 +326,6 @@
 "GPU usage threshold" = "GPU占用阈值";
 "GPU usage is" = "GPU利用率是 %0";
 "ANE utilization" = "ANE 利用率"; // qwen3.8:27b
-"ANE utilization history" = "ANE 利用率历史"; // qwen3.8:27b
-"FPS history" = "FPS 历史"; // qwen3.8:27b
-"GPU utilization history" = "GPU 使用率历史"; // qwen3.8:27b
 "Memory usage history" = "内存使用历史";
 
 // RAM

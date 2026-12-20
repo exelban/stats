@@ -326,9 +326,6 @@
 "GPU usage threshold" = "Праг на използване на GPU"; // gemma4:31b
 "GPU usage is" = "Употребата на графичната карта е %0";
 "ANE utilization" = "Използване на ANE"; // qwen3.8:27b
-"ANE utilization history" = "История на използването на ANE"; // qwen3.8:27b
-"FPS history" = "История на FPS"; // qwen3.8:27b
-"GPU utilization history" = "История на използването на GPU"; // qwen3.8:27b
 "Memory usage history" = "История на използването на паметта";
 
 // RAM
