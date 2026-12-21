@@ -67,9 +67,9 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private var widgetActivationThreshold: Int = 0
     private var widgetActivationThresholdSize: SizeUnit = .MB
     private var connectivityICMPHost: String = "1.1.1.1"
-    private var connectivityHTTPHost: String = "https://google.com"
+    private var connectivityHTTPHost: String = "https://captive.apple.com"
     private var updateConnectivityIntervalValue: Int = 1
-    private var connectivityMode: ConnectivityReader.ConnectivityMode = .icmp
+    private var connectivityMode: ConnectivityReader.ConnectivityMode = .http
     private var publicIPState: Bool = true
     private var publicIPRefreshInterval: String = "never"
     private var baseValue: String = "byte"
@@ -111,7 +111,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         self.connectivityICMPHost = Store.shared.string(key: "\(self.title)_ICMPHost", defaultValue: self.connectivityICMPHost)
         self.connectivityHTTPHost = Store.shared.string(key: "\(self.title)_HTTPHost", defaultValue: self.connectivityHTTPHost)
         self.updateConnectivityIntervalValue = Store.shared.int(key: "\(self.title)_updateICMPInterval", defaultValue: self.updateConnectivityIntervalValue)
-        self.connectivityMode = ConnectivityReader.ConnectivityMode(rawValue: Store.shared.string(key: "\(self.title)_connectivityMode", defaultValue: "icmp")) ?? .icmp
+        self.connectivityMode = ConnectivityReader.ConnectivityMode(rawValue: Store.shared.string(key: "\(self.title)_connectivityMode", defaultValue: "http")) ?? .http
         self.publicIPState = Store.shared.bool(key: "\(self.title)_publicIP", defaultValue: self.publicIPState)
         self.publicIPRefreshInterval = Store.shared.string(key: "\(self.title)_publicIPRefreshInterval", defaultValue: self.publicIPRefreshInterval)
         self.baseValue = Store.shared.string(key: "\(self.title)_base", defaultValue: self.baseValue)
@@ -382,7 +382,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     }
     @objc private func changeConnectivityMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        self.connectivityMode = ConnectivityReader.ConnectivityMode(rawValue: key) ?? .icmp
+        self.connectivityMode = ConnectivityReader.ConnectivityMode(rawValue: key) ?? .http
         Store.shared.set(key: "\(self.title)_connectivityMode", value: self.connectivityMode.rawValue)
         let host = self.connectivityMode == .http ? self.connectivityHTTPHost : self.connectivityICMPHost
         self.connectivityHostField?.stringValue = host

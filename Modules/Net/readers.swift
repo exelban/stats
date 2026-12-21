@@ -980,7 +980,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
         Store.shared.string(key: "Network_ICMPHost", defaultValue: "1.1.1.1")
     }
     private var HTTPHost: String {
-        Store.shared.string(key: "Network_HTTPHost", defaultValue: "https://google.com")
+        Store.shared.string(key: "Network_HTTPHost", defaultValue: "https://captive.apple.com")
     }
     
     private var lastHost: String = ""
@@ -993,7 +993,7 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     }
     
     private var connectivityMode: ConnectivityMode {
-        ConnectivityMode(rawValue: Store.shared.string(key: "Network_connectivityMode", defaultValue: "icmp")) ?? .icmp
+        ConnectivityMode(rawValue: Store.shared.string(key: "Network_connectivityMode", defaultValue: "http")) ?? .http
     }
     
     private var socket: CFSocket?
