@@ -63,6 +63,11 @@ class ApplicationSettings: NSStackView {
         set { Store.shared.set(key: "keep_menubar_positions", value: newValue) }
     }
     
+    private var keepNotifications: Bool {
+        get { Store.shared.bool(key: "keep_notifications", defaultValue: false) }
+        set { Store.shared.set(key: "keep_notifications", value: newValue) }
+    }
+    
     private var updateSelector: NSPopUpButton?
     private var startAtLoginBtn: NSSwitch?
     private var remoteControlBtn: NSSwitch?
@@ -127,6 +132,10 @@ class ApplicationSettings: NSStackView {
             PreferencesRow(localizedString("Keep the menubar items position"), component: self.switchView(
                 action: #selector(self.toggleMenuBarPosition),
                 state: self.keepMenuBarPosition
+            )),
+            PreferencesRow(localizedString("Keep notifications after recovery"), component: self.switchView(
+                action: #selector(self.toggleKeepNotifications),
+                state: self.keepNotifications
             )),
             PreferencesRow("macOS widgets", component: self.switchView(
                 action: #selector(self.toggleSystemWidgetsUpdatesState),
@@ -440,6 +449,10 @@ class ApplicationSettings: NSStackView {
     
     @objc private func toggleMenuBarPosition(_ sender: NSButton) {
         self.keepMenuBarPosition = sender.state == NSControl.StateValue.on
+    }
+    
+    @objc private func toggleKeepNotifications(_ sender: NSSwitch) {
+        self.keepNotifications = sender.state == NSControl.StateValue.on
     }
     
     @objc private func importSettings() {

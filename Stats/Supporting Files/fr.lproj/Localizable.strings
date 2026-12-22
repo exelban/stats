@@ -182,6 +182,7 @@
 "Choose file" = "Choisir un fichier"; // gemma4:31b
 "Stress tests" = "Tests de stress"; // gemma4:31b
 "Keep the menubar items position" = "Conserver la position des éléments de la barre de menu"; // qwen3.8:27b
+"Keep notifications after recovery" = "Conserver les notifications après le retour à la normale";
 
 // Dashboard
 "Serial number" = "Numéro de série";

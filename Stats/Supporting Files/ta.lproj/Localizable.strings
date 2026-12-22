@@ -182,6 +182,7 @@
 "Choose file" = "கோப்பைத் தேர்ந்தெடு";
 "Stress tests" = "சுமை சோதனைகள்";
 "Keep the menubar items position" = "மெனுவார் பொருட்களின் நிலையை வைத்திருக்க"; // qwen3.8:27b
+"Keep notifications after recovery" = "மதிப்புகள் இயல்பு நிலைக்குத் திரும்பிய பிறகும் அறிவிப்புகளை வைத்திரு";
 
 // Dashboard
 "Serial number" = "வரிசை எண்";

@@ -182,6 +182,7 @@
 "Choose file" = "Valitse tiedosto"; // translategemma:4b
 "Stress tests" = "Stressitestit"; // translategemma:4b
 "Keep the menubar items position" = "Säilytä valikkopalkin kohtien sijainti"; // qwen3.8:27b
+"Keep notifications after recovery" = "Säilytä ilmoitukset, kun arvot palaavat normaaleiksi";
 
 // Dashboard
 "Serial number" = "Sarjanumero";

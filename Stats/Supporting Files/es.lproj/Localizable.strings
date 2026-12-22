@@ -182,6 +182,7 @@
 "Choose file" = "Seleccionar archivo"; // translategemma:4b
 "Stress tests" = "Pruebas de estrés"; // translategemma:4b
 "Keep the menubar items position" = "Mantener la posición de los elementos de la barra de menús"; // qwen3.8:27b
+"Keep notifications after recovery" = "Conservar las notificaciones cuando los valores vuelvan a la normalidad";
 
 // Dashboard
 "Serial number" = "Número de serie";

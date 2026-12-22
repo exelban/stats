@@ -182,6 +182,7 @@
 "Choose file" = "Choose file";
 "Stress tests" = "Stress tests";
 "Keep the menubar items position" = "Keep the menubar items position";
+"Keep notifications after recovery" = "Keep notifications after recovery";
 
 // Dashboard
 "Serial number" = "Serial number";

@@ -182,6 +182,7 @@
 "Choose file" = "ফাইল নির্বাচন করুন";
 "Stress tests" = "স্ট্রেস টেস্ট";
 "Keep the menubar items position" = "মেনুবার আইটেমগুলোর অবস্থান রক্ষা করুন"; // qwen3.8:27b
+"Keep notifications after recovery" = "মান স্বাভাবিক হলে বিজ্ঞপ্তিগুলো রেখে দিন";
 
 // Dashboard
 "Serial number" = "ক্রমিক নম্বর";

@@ -182,6 +182,7 @@
 "Choose file" = "Выбрать файл";
 "Stress tests" = "Стресс-тесты";
 "Keep the menubar items position" = "Сохранять расположение элементов строки меню"; // qwen3.8:27b
+"Keep notifications after recovery" = "Сохранять уведомления после возврата значений в норму";
 
 // Dashboard
 "Serial number" = "Серийный номер";

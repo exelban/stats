@@ -182,6 +182,7 @@
 "Choose file" = "選擇檔案";
 "Stress tests" = "壓力測試";
 "Keep the menubar items position" = "保持選單列項目的位置"; // qwen3.8:27b
+"Keep notifications after recovery" = "數值恢復正常後保留通知";
 
 // Dashboard
 "Serial number" = "序號";

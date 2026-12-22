@@ -182,6 +182,7 @@
 "Choose file" = "Vali fail";
 "Stress tests" = "Stressitestid";
 "Keep the menubar items position" = "Hoida menüüriba elementide asukohta"; // qwen3.8:27b
+"Keep notifications after recovery" = "Säilita märguanded, kui väärtused normaliseeruvad";
 
 // Dashboard
 "Serial number" = "Seerianumber";

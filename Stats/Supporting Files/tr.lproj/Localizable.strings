@@ -182,6 +182,7 @@
 "Choose file" = "Dosya seç";
 "Stress tests" = "Stres testleri";
 "Keep the menubar items position" = "Menü çubuğu öğelerinin konumunu koru"; // qwen3.8:27b
+"Keep notifications after recovery" = "Değerler normale döndüğünde bildirimleri sakla";
 
 // Dashboard
 "Serial number" = "Seri numarası";

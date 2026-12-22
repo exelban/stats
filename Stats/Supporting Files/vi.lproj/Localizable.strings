@@ -182,6 +182,7 @@
 "Choose file" = "Chọn tập tin";
 "Stress tests" = "Kiểm tra áp lực";
 "Keep the menubar items position" = "Giữ vị trí các mục thanh menu"; // qwen3.8:27b
+"Keep notifications after recovery" = "Giữ thông báo khi các giá trị trở lại bình thường";
 
 // Dashboard
 "Serial number" = "Số serial";

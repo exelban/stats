@@ -182,6 +182,7 @@
 "Choose file" = "Välj fil"; // translategemma:4b
 "Stress tests" = "Stresstester"; // gemma4:31b
 "Keep the menubar items position" = "Behåll positionen på elementen i menylisten"; // qwen3.8:27b
+"Keep notifications after recovery" = "Behåll notifikationer när värdena är normala igen";
 
 // Dashboard
 "Serial number" = "Serienummer";

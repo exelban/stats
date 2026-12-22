@@ -182,6 +182,7 @@
 "Choose file" = "Vybrat soubor"; // gemma4:31b
 "Stress tests" = "Stresové testy"; // gemma4:31b
 "Keep the menubar items position" = "Zachovat pozici položek lišty menu"; // qwen3.8:27b
+"Keep notifications after recovery" = "Zachovat oznámení po návratu hodnot do normálu";
 
 // Dashboard
 "Serial number" = "Sériové číslo";

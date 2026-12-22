@@ -182,6 +182,7 @@
 "Choose file" = "Επιλογή αρχείου"; // gemma4:31b
 "Stress tests" = "Δοκιμές καταπόνησης"; // gemma4:31b
 "Keep the menubar items position" = "Διατήρηση της θέσης των στοιχείων της μπάρας μενού"; // qwen3.8:27b
+"Keep notifications after recovery" = "Διατήρηση ειδοποιήσεων όταν οι τιμές επανέλθουν στο φυσιολογικό";
 
 // Dashboard
 "Serial number" = "Σειριακός αριθμός";

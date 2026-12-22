@@ -182,6 +182,7 @@
 "Choose file" = "Виберіть файл";
 "Stress tests" = "Стрес-тести";
 "Keep the menubar items position" = "Зберігати розташування елементів панелі меню"; // qwen3.8:27b
+"Keep notifications after recovery" = "Зберігати сповіщення після повернення значень до норми";
 
 // Dashboard
 "Serial number" = "Серійний номер";

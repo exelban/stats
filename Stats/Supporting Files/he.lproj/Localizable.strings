@@ -182,6 +182,7 @@
 "Choose file" = "בחר קובץ"; // translategemma:4b
 "Stress tests" = "בדיקות מאמץ"; // gemma4:31b
 "Keep the menubar items position" = "לשמור על מיקום פריטי סרגל התפריט"; // qwen3.8:27b
+"Keep notifications after recovery" = "לשמור התראות לאחר שהערכים חוזרים לטווח התקין";
 
 // Dashboard
 "Serial number" = "מספר סריאלי";

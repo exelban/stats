@@ -15,7 +15,7 @@ import UserNotifications
 open class NotificationsWrapper: NSStackView {
     public let module: String
     
-    private var ids: [String: Bool?] = [:]
+    private var autoRemove: [String: Bool] = [:]
     private var streak: [String: Int] = [:]
     
     public init(_ module: ModuleType, _ ids: [String] = []) {
@@ -34,15 +34,15 @@ open class NotificationsWrapper: NSStackView {
     }
     
     public func willTerminate() {
-        for id in self.ids {
-            removeNotification(id.key)
+        for (id, remove) in self.autoRemove where remove {
+            removeNotification(id)
         }
     }
     
     public func initIDs(_ ids: [String]) {
         for id in ids {
             let notificationID = "Stats_\(self.module)_\(id)"
-            self.ids[notificationID] = nil
+            self.autoRemove[notificationID] = nil
             self.streak[notificationID] = 0
             removeNotification(notificationID)
         }
@@ -53,21 +53,18 @@ open class NotificationsWrapper: NSStackView {
         let first = less ? value > threshold : value < threshold
         let second = less ? value <= threshold : value >= threshold
         
-        if self.ids[id] != nil, first {
-            removeNotification(id)
-            self.ids[id] = nil
-        }
-        
         if first {
+            self.hideNotification(rid)
             self.streak[id] = 0
         }
         
-        if self.ids[id] == nil && second {
+        if self.autoRemove[id] == nil && second {
             let count = (self.streak[id] ?? 0) + 1
             self.streak[id] = count
             if count >= max(1, consecutive) {
-                self.showNotification(id: id, title: title, subtitle: subtitle)
-                self.ids[id] = true
+                let keep = Store.shared.bool(key: "keep_notifications", defaultValue: false)
+                self.showNotification(id: keep ? UUID().uuidString : id, title: title, subtitle: subtitle)
+                self.autoRemove[id] = !keep
                 self.streak[id] = 0
             }
         }
@@ -76,20 +73,15 @@ open class NotificationsWrapper: NSStackView {
     public func newNotification(id rid: String, title: String, subtitle: String? = nil) {
         let id = "Stats_\(self.module)_\(rid)"
         
-        if self.ids[id] != nil {
-            removeNotification(id)
-            self.ids[id] = nil
-        }
-        
+        self.hideNotification(rid)
         self.showNotification(id: id, title: title, subtitle: subtitle)
-        self.ids[id] = true
+        self.autoRemove[id] = true
     }
     
     public func hideNotification(_ rid: String) {
         let id = "Stats_\(self.module)_\(rid)"
-        if self.ids[id] != nil {
+        if self.autoRemove.removeValue(forKey: id) == true {
             removeNotification(id)
-            self.ids[id] = nil
         }
     }
     

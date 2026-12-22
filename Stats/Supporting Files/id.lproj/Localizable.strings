@@ -182,6 +182,7 @@
 "Choose file" = "Pilih file"; // translategemma:4b
 "Stress tests" = "Uji stres"; // gemma4:31b
 "Keep the menubar items position" = "Pertahankan posisi item menubar"; // qwen3.8:27b
+"Keep notifications after recovery" = "Pertahankan notifikasi setelah nilai kembali normal";
 
 // Dashboard
 "Serial number" = "Nomor serial";

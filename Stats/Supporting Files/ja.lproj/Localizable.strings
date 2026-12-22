@@ -182,6 +182,7 @@
 "Choose file" = "ファイルを選択"; // gemma4:31b
 "Stress tests" = "ストレステスト"; // translategemma:4b
 "Keep the menubar items position" = "メニューバー項目の位置を保持する"; // qwen3.8:27b
+"Keep notifications after recovery" = "値が正常に戻った後も通知を残す";
 
 // Dashboard
 "Serial number" = "シリアル番号";

@@ -182,6 +182,7 @@
 "Choose file" = "Alegeți fișierul"; // gemma4:31b
 "Stress tests" = "Teste de stres"; // translategemma:4b
 "Keep the menubar items position" = "Păstrează poziția elementelor din bara de meniu"; // qwen3.8:27b
+"Keep notifications after recovery" = "Păstrează notificările când valorile revin la normal";
 
 // Dashboard
 "Serial number" = "Număr de serie";

@@ -182,6 +182,7 @@
 "Choose file" = "Odaberi datoteku"; // gemma4:31b
 "Stress tests" = "Stres-testovi"; // gemma4:31b
 "Keep the menubar items position" = "Zadrži poziciju stavki trake izbornika"; // qwen3.8:27b
+"Keep notifications after recovery" = "Zadrži obavijesti nakon povratka vrijednosti u normalu";
 
 // Dashboard
 "Serial number" = "Serijski broj";

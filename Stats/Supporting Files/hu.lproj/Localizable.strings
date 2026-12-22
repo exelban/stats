@@ -182,6 +182,7 @@
 "Choose file" = "Fájl választása"; // gemma4:31b
 "Stress tests" = "Terhelési tesztek"; // gemma4:31b
 "Keep the menubar items position" = "Menüsáv-elemek pozíciójának megtartása"; // qwen3.8:27b
+"Keep notifications after recovery" = "Értesítések megtartása az értékek normalizálódása után";
 
 // Dashboard
 "Serial number" = "Sorozatszám";

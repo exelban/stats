@@ -182,6 +182,7 @@
 "Choose file" = "Datei auswählen";
 "Stress tests" = "Stresstests";
 "Keep the menubar items position" = "Die Position der Menüleisten-Elemente beibehalten"; // qwen3.8:27b
+"Keep notifications after recovery" = "Benachrichtigungen behalten, wenn die Werte wieder normal sind";
 
 // Dashboard
 "Serial number" = "Seriennummer";

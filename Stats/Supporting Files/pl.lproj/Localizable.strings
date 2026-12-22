@@ -182,6 +182,7 @@
 "Choose file" = "Wybrać plik";
 "Stress tests" = "Testy obciążeniowe";
 "Keep the menubar items position" = "Zachowuj pozycję elementów paska menu";
+"Keep notifications after recovery" = "Zachowuj powiadomienia po powrocie wartości do normy";
 
 // Dashboard
 "Serial number" = "Numer seryjny";
