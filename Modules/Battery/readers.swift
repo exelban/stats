@@ -289,23 +289,17 @@ public class ProcessReader: Reader<[TopProcess]> {
         
         var processes: [TopProcess] = []
         String(output[header.upperBound...]).enumerateLines { (line, _) in
-            if line.matches("^\\d+ *[^(\\d)]*\\d+\\.*\\d* *$") {
-                let str = line.trimmingCharacters(in: .whitespaces)
-                let pidFind = str.findAndCrop(pattern: "^\\d+")
-                let usageFind = pidFind.remain.findAndCrop(pattern: " +[0-9]+.*[0-9]*$")
-                let command = usageFind.remain.trimmingCharacters(in: .whitespaces)
-                let pid = Int(pidFind.cropped) ?? 0
-                guard let usage = Double(usageFind.cropped.filter("01234567890.".contains)) else {
-                    return
-                }
-                
-                var name: String = command
-                if let app = NSRunningApplication(processIdentifier: pid_t(pid)), let n = app.localizedName {
-                    name = n
-                }
-                
-                processes.append(TopProcess(pid: pid, name: name, usage: usage))
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            guard fields.count >= 3, let first = fields.first, let last = fields.last,
+                  let pid = pid_t(first), pid >= 0,
+                  let usage = Double(last), usage.isFinite, usage >= 0 else { return }
+            
+            var name = line[first.endIndex..<last.startIndex].trimmingCharacters(in: .whitespaces)
+            if let app = NSRunningApplication(processIdentifier: pid), let n = app.localizedName {
+                name = n
             }
+            
+            processes.append(TopProcess(pid: Int(pid), name: name, usage: usage))
         }
         
         self.callback(processes.suffix(self.numberOfProcesses).sorted(by: { $0.usage > $1.usage }))
