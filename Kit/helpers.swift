@@ -984,18 +984,23 @@ private func processData(path: String, arguments: [String], environment: [String
     do {
         try task.run()
     } catch let err {
+        outputPipe.fileHandleForReading.closeFile()
+        outputPipe.fileHandleForWriting.closeFile()
         debug("\(path): \(err.localizedDescription)")
         return nil
     }
     
-    guard let timeout else {
+    func readOutput() -> Data? {
+        defer { outputPipe.fileHandleForReading.closeFile() }
         let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
         return data.isEmpty ? nil : data
     }
     
-    var outputData = Data()
+    guard let timeout else { return readOutput() }
+    
+    var outputData: Data?
     let drain = DispatchWorkItem {
-        outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
+        outputData = readOutput()
     }
     DispatchQueue.global().async(execute: drain)
     
@@ -1013,14 +1018,13 @@ private func processData(path: String, arguments: [String], environment: [String
         error("\(path) did not exit within \(Int(timeout))s and could not be killed")
         return nil
     }
-    outputPipe.fileHandleForReading.closeFile()
     
     if timedOut {
         error("\(path) did not exit within \(Int(timeout))s, terminated")
         return nil
     }
     
-    return outputData.isEmpty ? nil : outputData
+    return outputData
 }
 
 public class SettingsContainerView: NSStackView {

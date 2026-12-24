@@ -61,6 +61,25 @@ class KitTests: XCTestCase {
         XCTAssertNil(processList(path: "/usr/bin/printf", arguments: [""], timeout: 5))
     }
     
+    func testProcess_closesOutputPipes() throws {
+        func pipeCount() -> Int {
+            var info = stat()
+            return (0..<getdtablesize()).count { fd in
+                fstat(fd, &info) == 0 && (info.st_mode & S_IFMT) == S_IFIFO
+            }
+        }
+        
+        let before = pipeCount()
+        let iterations = 10
+        for _ in 0..<iterations {
+            XCTAssertEqual(process(path: "/usr/bin/printf", arguments: ["ok"]), "ok")
+            XCTAssertNil(processList(path: "/usr/bin/printf", arguments: [""]))
+            XCTAssertNil(process(path: "/nonexistent", arguments: []))
+        }
+        // Other readers in the test host can open pipes during the loop.
+        XCTAssertLessThan(pipeCount() - before, iterations)
+    }
+    
     func testProcess_environment() throws {
         let environment = ["STATS_TEST": "Usługa"]
         XCTAssertEqual(process(path: "/usr/bin/printenv", arguments: ["STATS_TEST"], environment: environment, timeout: 5), "Usługa\n")
