@@ -238,7 +238,7 @@ internal class Popup: PopupWrapper {
         let separator = separatorView(localizedString("Top processes"), origin: NSPoint(x: 0, y: self.processesHeight-Constants.Popup.separatorHeight), width: self.frame.width)
         let container: ProcessesView = ProcessesView(
             frame: NSRect(x: 0, y: 0, width: self.frame.width, height: separator.frame.origin.y),
-            values: [(localizedString("Usage"), nil)],
+            values: [(localizedString("Read"), self.readColor), (localizedString("Write"), self.writeColor)],
             n: self.numberOfProcesses
         )
         self.processes = container
