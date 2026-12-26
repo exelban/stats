@@ -84,7 +84,7 @@ public class TextWidget: WidgetWrapper {
         var pairs: [KeyValue_t] = []
         guard let regex = TextWidget.variableRegex else { return pairs }
         let matches = regex.matches(in: raw, range: NSRange(raw.startIndex..., in: raw))
-        for match in matches {
+        for match in matches.sorted(by: { $0.range.length > $1.range.length }) {
             if let keyRange = Range(match.range(at: 1), in: raw) {
                 let key = String(raw[keyRange])
                 let value: String?

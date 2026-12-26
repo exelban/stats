@@ -90,6 +90,14 @@ class KitTests: XCTestCase {
         XCTAssertNil(processList(path: "/bin/sh", arguments: arguments, timeout: 1))
     }
     
+    func testTextWidgetParseText_overlappingVariables() throws {
+        XCTAssertEqual(TextWidget.parseText("$upload $upload.total").map { $0.value }, ["total", ""])
+        XCTAssertEqual(TextWidget.parseText("$download $download.total").map { $0.value }, ["total", ""])
+        XCTAssertEqual(TextWidget.parseText("$addr.public $addr.publicV6").map { $0.value }, ["publicV6", "public"])
+        XCTAssertEqual(TextWidget.parseText("$wifi.channel $wifi.channelWidth").map { $0.value }, ["channelWidth", "channel"])
+        XCTAssertEqual(TextWidget.parseText("$upload.total $upload").map { $0.value }, ["total", ""])
+    }
+
     func testUnitsGetReadableSpeed_byte() throws {
         XCTAssertEqual(Units(bytes: 0).getReadableSpeed(base: .byte), "0 KB/s")
         XCTAssertEqual(Units(bytes: 999).getReadableSpeed(base: .byte), "0 KB/s")
