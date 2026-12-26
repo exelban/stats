@@ -102,6 +102,9 @@
 "60 sec" = "۶۰ ثانیه"; // gemma4:31b
 "Eject" = "خارج کردن";
 "Enable" = "فعال کردن"; // qwen3.8:27b
+"History" = "تاریخچه"; // gpt-6
+"Search" = "جستجو"; // gpt-6
+"No results" = "نتیجه‌ای یافت نشد"; // gpt-6
 
 // Setup
 "Stats Setup" = "نصب Stats";

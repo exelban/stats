@@ -102,6 +102,9 @@
 "60 sec" = "60 Sek.";
 "Eject" = "Auswerfen"; // qwen3.8:27b
 "Enable" = "Aktivieren"; // qwen3.8:27b
+"History" = "Verlauf"; // gpt-6
+"Search" = "Suchen"; // gpt-6
+"No results" = "Keine Ergebnisse"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats einrichten";

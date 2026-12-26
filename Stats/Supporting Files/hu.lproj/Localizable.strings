@@ -102,6 +102,9 @@
 "60 sec" = "60 mp"; // gemma4:31b
 "Eject" = "Kihelyezés"; // qwen3.8:27b
 "Enable" = "Engedélyezés"; // qwen3.8:27b
+"History" = "Előzmények"; // gpt-6
+"Search" = "Keresés"; // gpt-6
+"No results" = "Nincs találat"; // gpt-6
 
 // Setup
 "Stats Setup" = "A Stats beállítása";

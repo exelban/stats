@@ -102,6 +102,9 @@
 "60 sec" = "60 сек";
 "Eject" = "Извлечь"; // qwen3.8:27b
 "Enable" = "Включить"; // qwen3.8:27b
+"History" = "История"; // gpt-6
+"Search" = "Поиск"; // gpt-6
+"No results" = "Ничего не найдено"; // gpt-6
 
 // Setup
 "Stats Setup" = "Настройки Stats";

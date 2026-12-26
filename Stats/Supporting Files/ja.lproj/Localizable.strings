@@ -102,6 +102,9 @@
 "60 sec" = "60秒"; // translategemma:4b
 "Eject" = "取り外す"; // qwen3.8:27b
 "Enable" = "有効にする"; // qwen3.8:27b
+"History" = "履歴"; // gpt-6
+"Search" = "検索"; // gpt-6
+"No results" = "結果がありません"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats セットアップ";

@@ -102,6 +102,9 @@
 "60 sec" = "60 giây";
 "Eject" = "Đổ đĩa"; // qwen3.8:27b
 "Enable" = "Bật"; // qwen3.8:27b
+"History" = "Lịch sử"; // gpt-6
+"Search" = "Tìm kiếm"; // gpt-6
+"No results" = "Không có kết quả"; // gpt-6
 
 // Setup
 "Stats Setup" = "Thiết lập Stats";

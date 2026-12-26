@@ -102,6 +102,9 @@
 "60 sec" = "60 วินาที"; // translategemma:4b
 "Eject" = "ดีดออก"; // qwen3.8:27b
 "Enable" = "เปิดใช้งาน"; // qwen3.8:27b
+"History" = "ประวัติ"; // gpt-6
+"Search" = "ค้นหา"; // gpt-6
+"No results" = "ไม่พบผลลัพธ์"; // gpt-6
 
 // Setup
 "Stats Setup" = "การตั้งค่าสถิติ";

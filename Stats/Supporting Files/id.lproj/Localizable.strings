@@ -102,6 +102,9 @@
 "60 sec" = "60 detik"; // translategemma:4b
 "Eject" = "Keluarkan"; // qwen3.8:27b
 "Enable" = "Aktifkan"; // qwen3.8:27b
+"History" = "Riwayat"; // gpt-6
+"Search" = "Cari"; // gpt-6
+"No results" = "Tidak ada hasil"; // gpt-6
 
 // Setup
 "Stats Setup" = "Pengaturan Stats"; // gemma4:31b

@@ -102,6 +102,9 @@
 "60 sec" = "60秒";
 "Eject" = "推出"; // qwen3.8:27b
 "Enable" = "啟用"; // qwen3.8:27b
+"History" = "歷程記錄"; // gpt-6
+"Search" = "搜尋"; // gpt-6
+"No results" = "沒有結果"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats設定";

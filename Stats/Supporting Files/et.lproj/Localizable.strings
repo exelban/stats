@@ -102,6 +102,9 @@
 "60 sec" = "60 sekundit";
 "Eject" = "Eemalda"; // qwen3.8:27b
 "Enable" = "Luba"; // qwen3.8:27b
+"History" = "Ajalugu"; // gpt-6
+"Search" = "Otsi"; // gpt-6
+"No results" = "Tulemusi pole"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats seadistamine";

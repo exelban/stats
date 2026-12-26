@@ -102,6 +102,9 @@
 "60 sec" = "60 сек"; // gemma4:31b
 "Eject" = "Изхвърляне"; // qwen3.8:27b
 "Enable" = "Активиране"; // qwen3.8:27b
+"History" = "История"; // gpt-6
+"Search" = "Търсене"; // gpt-6
+"No results" = "Няма резултати"; // gpt-6
 
 // Setup
 "Stats Setup" = "Настройки на Stats";

@@ -102,6 +102,9 @@
 "60 sec" = "60 விநாடி";
 "Eject" = "வெளியேற்று"; // qwen3.8:27b
 "Enable" = "இயக்கு"; // qwen3.8:27b
+"History" = "வரலாறு"; // gpt-6
+"Search" = "தேடு"; // gpt-6
+"No results" = "முடிவுகள் எதுவும் இல்லை"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats அமைப்பு";

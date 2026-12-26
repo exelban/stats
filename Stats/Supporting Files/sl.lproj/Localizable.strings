@@ -102,6 +102,9 @@
 "60 sec" = "60 sek"; // gemma4:31b
 "Eject" = "Izvrzi";
 "Enable" = "Omogoči"; // qwen3.8:27b
+"History" = "Zgodovina"; // gpt-6
+"Search" = "Išči"; // gpt-6
+"No results" = "Ni rezultatov"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats konfigurator";

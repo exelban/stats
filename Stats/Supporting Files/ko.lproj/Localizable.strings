@@ -102,6 +102,9 @@
 "60 sec" = "60초";
 "Eject" = "추출"; // qwen3.8:27b
 "Enable" = "사용"; // qwen3.8:27b
+"History" = "기록"; // gpt-6
+"Search" = "검색"; // gpt-6
+"No results" = "검색 결과 없음"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats 설정";

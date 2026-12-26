@@ -102,6 +102,9 @@
 "60 sec" = "60 sek"; // translategemma:4b
 "Eject" = "Legg ut"; // qwen3.8:27b
 "Enable" = "Aktiver"; // qwen3.8:27b
+"History" = "Historikk"; // gpt-6
+"Search" = "Søk"; // gpt-6
+"No results" = "Ingen resultater"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats-oppsett";

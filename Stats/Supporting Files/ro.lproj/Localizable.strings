@@ -102,6 +102,9 @@
 "60 sec" = "60 secunde"; // translategemma:4b
 "Eject" = "Ejectare"; // qwen3.8:27b
 "Enable" = "Activează"; // qwen3.8:27b
+"History" = "Istoric"; // gpt-6
+"Search" = "Caută"; // gpt-6
+"No results" = "Niciun rezultat"; // gpt-6
 
 // Setup
 "Stats Setup" = "Configurare Stats"; // gemma4:31b

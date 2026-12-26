@@ -102,6 +102,9 @@
 "60 sec" = "60 ثانية"; // translategemma:4b
 "Eject" = "إخراج"; // qwen3.8:27b
 "Enable" = "تفعيل"; // qwen3.8:27b
+"History" = "السجل"; // gpt-6
+"Search" = "بحث"; // gpt-6
+"No results" = "لا توجد نتائج"; // gpt-6
 
 // Setup
 "Stats Setup" = "إعدادات الإحصاءات";

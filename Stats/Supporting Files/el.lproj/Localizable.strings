@@ -102,6 +102,9 @@
 "60 sec" = "60 δευτ"; // gemma4:31b
 "Eject" = "Αποσύνδεση"; // qwen3.8:27b
 "Enable" = "Ενεργοποίηση"; // qwen3.8:27b
+"History" = "Ιστορικό"; // gpt-6
+"Search" = "Αναζήτηση"; // gpt-6
+"No results" = "Δεν υπάρχουν αποτελέσματα"; // gpt-6
 
 // Setup
 "Stats Setup" = "Εγκατάσταση Stats";

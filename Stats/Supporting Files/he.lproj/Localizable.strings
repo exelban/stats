@@ -102,6 +102,9 @@
 "60 sec" = "60 שניות"; // translategemma:4b
 "Eject" = "הוצאה"; // qwen3.8:27b
 "Enable" = "הפעלה"; // qwen3.8:27b
+"History" = "היסטוריה"; // gpt-6
+"Search" = "חיפוש"; // gpt-6
+"No results" = "אין תוצאות"; // gpt-6
 
 // Setup
 "Stats Setup" = "הגדרות Stats"; // gemma4:31b

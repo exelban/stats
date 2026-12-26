@@ -102,6 +102,9 @@
 "60 sec" = "60 sek"; // gemma4:31b
 "Eject" = "Poista"; // qwen3.8:27b
 "Enable" = "Ota käyttöön"; // qwen3.8:27b
+"History" = "Historia"; // gpt-6
+"Search" = "Hae"; // gpt-6
+"No results" = "Ei tuloksia"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats asennus";

@@ -24,16 +24,13 @@ internal class SensorsReader: Reader<Sensors_List> {
     private var HIDState: Bool {
         Store.shared.bool(key: "Sensors_hid", defaultValue: false)
     }
-    private var unknownSensorsState: Bool
+    private var unknownSensorsState: Bool = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
     
     private var channels: CFMutableDictionary? = nil
     private var subscription: IOReportSubscriptionRef? = nil
     private var powers: (CPU: Double, GPU: Double, ANE: Double, RAM: Double, PCI: Double) = (0.0, 0.0, 0.0, 0.0, 0.0)
     
-    init(callback: @escaping (T?) -> Void = {_ in }) {
-        self.unknownSensorsState = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
-        super.init(.sensors, callback: callback)
-        
+    public override func setup() {
         self.channels = self.getChannels()
         var dict: Unmanaged<CFMutableDictionary>?
         self.subscription = IOReportCreateSubscription(nil, self.channels, &dict, 0, nil)

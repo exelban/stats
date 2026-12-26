@@ -102,6 +102,9 @@
 "60 sec" = "60 秒";
 "Eject" = "弹出"; // qwen3.8:27b
 "Enable" = "启用"; // qwen3.8:27b
+"History" = "历史记录"; // gpt-6
+"Search" = "搜索"; // gpt-6
+"No results" = "无结果"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats设置";

@@ -102,6 +102,9 @@
 "60 sec" = "60 sec";
 "Eject" = "Eject";
 "Enable" = "Enable";
+"History" = "History";
+"Search" = "Search";
+"No results" = "No results";
 
 // Setup
 "Stats Setup" = "Stats Setup";

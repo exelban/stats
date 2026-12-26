@@ -102,6 +102,9 @@
 "60 sec" = "60 सेकंड"; // translategemma:4b
 "Eject" = "निकालें"; // qwen3.8:27b
 "Enable" = "सक्रिय करें"; // qwen3.8:27b
+"History" = "इतिहास"; // gpt-6
+"Search" = "खोजें"; // gpt-6
+"No results" = "कोई परिणाम नहीं मिला"; // gpt-6
 
 // Setup
 "Stats Setup" = "आँकड़े सेटअप";

@@ -68,7 +68,16 @@ public protocol Sensor_p {
     var formattedPopupValue: String { get }
 }
 
-public class Sensors_List: Codable, RemoteType {
+extension Sensor_p {
+    var previewValue: Double {
+        if let fan = self as? Fan {
+            return Double(fan.percentage)
+        }
+        return self.value
+    }
+}
+
+public class Sensors_List: Codable, RemoteType, HistoryValues {
     private var queue: DispatchQueue = DispatchQueue(label: "eu.exelban.Stats.Sensors.SynchronizedArray", attributes: .concurrent)
     
     private var list: [Sensor_p] = []
@@ -105,6 +114,19 @@ public class Sensors_List: Codable, RemoteType {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let wrappers = try container.decode([Sensor_w].self, forKey: .sensors)
         self.sensors = wrappers.map { $0.sensor }
+    }
+    
+    var previewSensors: [Sensor_p] {
+        let unknown = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
+        return self.sensors.filter { $0.value.isFinite && (unknown || $0.group != .unknown) }
+    }
+    
+    public var historyValues: [String: Double] {
+        var values: [String: Double] = [:]
+        for sensor in self.previewSensors {
+            values[sensor.key] = sensor.previewValue / 100
+        }
+        return values
     }
     
     public func remote() -> String? {

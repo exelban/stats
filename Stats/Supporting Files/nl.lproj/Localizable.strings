@@ -102,6 +102,9 @@
 "60 sec" = "60 seconden"; // translategemma:4b
 "Eject" = "Uitwerpen"; // qwen3.8:27b
 "Enable" = "Inschakelen"; // qwen3.8:27b
+"History" = "Geschiedenis"; // gpt-6
+"Search" = "Zoeken"; // gpt-6
+"No results" = "Geen resultaten"; // gpt-6
 
 // Setup
 "Stats Setup" = "Stats Installatie";

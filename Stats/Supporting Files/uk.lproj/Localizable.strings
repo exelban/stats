@@ -102,6 +102,9 @@
 "60 sec" = "60 сек";
 "Eject" = "Витягнути"; // qwen3.8:27b
 "Enable" = "Увімкнути"; // qwen3.8:27b
+"History" = "Історія"; // gpt-6
+"Search" = "Пошук"; // gpt-6
+"No results" = "Нічого не знайдено"; // gpt-6
 
 // Setup
 "Stats Setup" = "Налаштування";
