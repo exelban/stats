@@ -167,6 +167,7 @@ public struct RemoteSnapshot: Codable {
     public var machines: [RemoteMachine]
     public var hosts: [RemoteHost]
     public var groups: [RemoteGroup]
+    internal var isEmpty: Bool { self.machines.isEmpty && self.hosts.isEmpty }
 }
 
 public struct RemoteHost: Codable {
@@ -286,7 +287,7 @@ public class Remote: Module {
         guard let snapshot, self.dataReader != nil else { return }
         self.settingsView.update(snapshot)
         guard self.enabled else { return }
-        if self.dataReader?.detailsLoaded == true || (snapshot.machines.isEmpty && snapshot.hosts.isEmpty) {
+        if self.dataReader?.detailsLoaded == true || snapshot.isEmpty {
             self.popupView.callback(snapshot)
         }
         
@@ -301,11 +302,11 @@ public class Remote: Module {
     
     private func aggregateColor(_ snapshot: RemoteSnapshot) -> NSColor {
         var up = 0, down = 0, total = 0
-        for m in snapshot.machines.filter({ $0.state }) where m.state {
+        for m in snapshot.machines where m.state {
             total += 1
             m.online ? (up += 1) : (down += 1)
         }
-        for h in snapshot.hosts.filter({ $0.state }) where h.state {
+        for h in snapshot.hosts where h.state {
             total += 1
             switch h.lastStatus?.lowercased() {
             case "up": up += 1
@@ -322,7 +323,7 @@ public class Remote: Module {
 
 extension SystemStats {
     internal func fetchMachines() async throws -> [RemoteMachine] {
-        try await self.fetchListAsync(path: "/v1/machine")
+        try await self.fetchListAsync(path: "/v1/machine?view=remote")
     }
     internal func fetchHosts(historyWindow: String = "") async throws -> [RemoteHost] {
         let path = historyWindow.isEmpty ? "/v1/host" : "/v1/host?history=\(historyWindow)"
@@ -358,6 +359,7 @@ public class RemoteEventStream: NSObject, URLSessionDataDelegate {
     private var retriedAuthorization = false
     private var buffer = Data()
     private var stopped = false
+    private var hasConnected = false
     private var reconnectAttempts = 0
     
     private let delegateQueue = OperationQueue.main
@@ -439,27 +441,27 @@ public class RemoteEventStream: NSObject, URLSessionDataDelegate {
             completionHandler(.cancel)
             return
         }
-        if http.statusCode == 401 {
+        guard http.statusCode == 200 else {
             completionHandler(.cancel)
             self.task = nil
-            guard !self.retriedAuthorization else {
+            if http.statusCode == 401 && !self.retriedAuthorization {
+                self.retriedAuthorization = true
+                self.rejectedToken = String((dataTask.originalRequest?.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
+                self.openConnection()
+                return
+            }
+            if http.statusCode == 404 && !self.hasConnected {
                 self.stop()
                 self.onRejection?(http.statusCode)
                 return
             }
-            self.retriedAuthorization = true
-            self.rejectedToken = String((dataTask.originalRequest?.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
-            self.openConnection()
-            return
-        }
-        guard http.statusCode == 200 else {
-            completionHandler(.cancel)
-            if [403, 404, 410].contains(http.statusCode) {
-                self.stop()
+            if [401, 403, 410].contains(http.statusCode) {
                 self.onRejection?(http.statusCode)
             }
+            self.scheduleReconnect()
             return
         }
+        self.hasConnected = true
         self.retriedAuthorization = false
         completionHandler(.allow)
     }

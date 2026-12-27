@@ -24,6 +24,7 @@ public final class DataReader: Reader<RemoteSnapshot> {
     private var stream: RemoteEventStream?
     private var legacyTask: Task<Void, Never>?
     private var detailsTask: Task<Void, Never>?
+    private var snapshotVersion: UInt = 0
     internal private(set) var detailsLoaded: Bool = false
     private var groups: [RemoteGroup]?
     private var lastGroupRequest: Date = .distantPast
@@ -97,6 +98,7 @@ public final class DataReader: Reader<RemoteSnapshot> {
     }
     
     private func publish(_ snapshot: RemoteSnapshot) {
+        self.snapshotVersion &+= 1
         self.value = snapshot
         self.callbackHandler(snapshot)
     }
@@ -107,28 +109,33 @@ public final class DataReader: Reader<RemoteSnapshot> {
                              lastSeenTS: details.lastSeenTS, details: details.details, modules: details.modules)
     }
     
-    internal func loadDetails(refreshGroups: Bool = false, refreshMachines: Bool = false) {
+    internal func loadDetails(refreshGroups: Bool = false, refreshMachines: Bool = false, refreshSnapshot: Bool = false) {
         guard SystemStats.shared.isAuthorized, self.detailsTask == nil else { return }
+        let version = self.snapshotVersion
+        let loadSnapshot = refreshSnapshot || !self.active || (refreshGroups && (self.value?.isEmpty ?? true))
         let loadGroups = self.groups == nil || (refreshGroups && Date().timeIntervalSince(self.lastGroupRequest) >= 3600)
-        let loadMachines = !self.active || self.machineDetails == nil || refreshMachines || loadGroups
+        let loadMachines = loadSnapshot || self.machineDetails == nil || refreshMachines || loadGroups
         guard loadGroups || loadMachines else { return }
         if loadGroups { self.lastGroupRequest = Date() }
         self.detailsTask = Task { @MainActor in
             async let groups = loadGroups ? try? SystemStats.shared.fetchGroups() : nil
             async let machines = loadMachines ? try? SystemStats.shared.fetchMachines() : nil
-            let hosts = self.active ? nil : try? await SystemStats.shared.fetchHosts()
+            var hosts = loadSnapshot ? try? await SystemStats.shared.fetchHosts() : nil
             let (g, m) = await (groups, machines)
+            if !loadSnapshot, self.legacyTask != nil, !Task.isCancelled {
+                hosts = try? await SystemStats.shared.fetchHosts()
+            }
             guard !Task.isCancelled, SystemStats.shared.isAuthorized else { return }
             self.detailsTask = nil
             self.detailsLoaded = true
             if let g { self.groups = g }
             if let m { self.machineDetails = Dictionary(m.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
-            if self.active, var snapshot = self.value {
+            if self.snapshotVersion == version, let m, let hosts {
+                self.publish(RemoteSnapshot(machines: m, hosts: hosts, groups: self.groups ?? []))
+            } else if self.active, var snapshot = self.value {
                 snapshot.groups = self.groups ?? []
                 snapshot.machines = snapshot.machines.map(self.withDetails)
                 self.publish(snapshot)
-            } else if !self.active, let m, let hosts {
-                self.publish(RemoteSnapshot(machines: m, hosts: hosts, groups: self.groups ?? []))
             }
         }
     }
@@ -136,16 +143,8 @@ public final class DataReader: Reader<RemoteSnapshot> {
     private func startLegacyReader() {
         self.legacyTask = Task { @MainActor in
             while !Task.isCancelled && self.active {
-                do {
-                    async let machines = SystemStats.shared.fetchMachines()
-                    async let hosts = SystemStats.shared.fetchHosts()
-                    let (m, h) = try await (machines, hosts)
-                    guard !Task.isCancelled, SystemStats.shared.isAuthorized else { return }
-                    self.loadDetails()
-                    self.publish(RemoteSnapshot(machines: m, hosts: h, groups: self.groups ?? []))
-                } catch {
-                    if Task.isCancelled { return }
-                }
+                self.loadDetails(refreshSnapshot: true)
+                await self.detailsTask?.value
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
         }

@@ -51,6 +51,7 @@ internal class Popup: PopupWrapper {
     private var metrics: [String: RemoteMachineUpdate] = [:]
     private var hostHistory: [String: GridChartData] = [:]
     private var loginPrompt: EmptyView? = nil
+    private var emptyView: EmptyView? = nil
     
     private var groups: NSStackView = {
         let view = NSStackView()
@@ -63,7 +64,6 @@ internal class Popup: PopupWrapper {
     private var snapshot: RemoteSnapshot?
     private var visible: Bool = false
     private var streams: [[String]: RemoteMachineStream] = [:]
-    private var currentMachineIDs: [String] = []
     
     public init(_ module: ModuleType) {
         super.init(module, frame: NSRect(x: 0, y: 0, width: Constants.Popup.width, height: 0))
@@ -79,6 +79,7 @@ internal class Popup: PopupWrapper {
     }
     
     private func recalculateHeight() {
+        self.emptyView?.isHidden = !self.authorized || !self.groups.arrangedSubviews.isEmpty
         let h = self.fittingSize.height
         if h > 0 && self.frame.size.height != h {
             self.setFrameSize(NSSize(width: self.frame.width, height: h))
@@ -88,14 +89,15 @@ internal class Popup: PopupWrapper {
     
     public override func loadContent() {
         self.loginPrompt = EmptyView(height: 60, msg: localizedString("Login to System Stats to see your devices"))
+        let emptyView = EmptyView(height: 60, msg: localizedString("Unavailable"))
+        self.emptyView = emptyView
+        self.addArrangedSubview(emptyView)
         self.authorizationStatus(self.authorized)
-        if let snapshot = self.snapshot {
-            self.render(snapshot)
-        }
     }
     
     public override func unloadContent() {
         self.loginPrompt = nil
+        self.emptyView = nil
         self.groups.subviews.forEach { $0.removeFromSuperview() }
     }
     
@@ -104,7 +106,6 @@ internal class Popup: PopupWrapper {
         if !status {
             self.stopStreams()
             self.snapshot = nil
-            self.currentMachineIDs = []
             self.metrics.removeAll()
             self.hostHistory.removeAll()
             self.checkedAt.removeAll()
@@ -120,6 +121,10 @@ internal class Popup: PopupWrapper {
             self.loginPrompt?.removeFromSuperview()
             self.addArrangedSubview(self.groups)
             if self.visible { self.loadCallback?(false) }
+            if let snapshot = self.snapshot {
+                self.render(snapshot)
+                return
+            }
             self.syncStreams()
         }
         self.recalculateHeight()
@@ -141,7 +146,7 @@ internal class Popup: PopupWrapper {
     
     private func syncStreams() {
         guard self.visible, self.authorized else { return }
-        let ids = self.currentMachineIDs
+        let ids = self.groups.arrangedSubviews.compactMap { $0 as? GroupView }.flatMap { $0.visibleMachineIDs }.sorted()
         let limit = RemoteMachineStream.maxMachines
         let batches = stride(from: 0, to: ids.count, by: limit).map { start in
             Array(ids[start..<min(start + limit, ids.count)])
@@ -202,8 +207,10 @@ internal class Popup: PopupWrapper {
     }
     
     private func render(_ snapshot: RemoteSnapshot) {
-        let enabledMachines = snapshot.machines.filter { $0.state }
-        let enabledHosts = snapshot.hosts.filter { $0.state }
+        var machineIDs = Set<String>()
+        var hostIDs = Set<String>()
+        let enabledMachines = snapshot.machines.filter { $0.state && machineIDs.insert($0.id).inserted }
+        let enabledHosts = snapshot.hosts.filter { $0.state && hostIDs.insert($0.id).inserted }
         
         let groupById = Dictionary(snapshot.groups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let sortedMachines = enabledMachines.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
@@ -235,39 +242,40 @@ internal class Popup: PopupWrapper {
             groups.append((id: "", title: nil, machines: ungroupedMachines, hosts: ungroupedHosts))
         }
         for group in snapshot.groups {
-            let machines = machinesByGroup[group.id] ?? []
-            let hosts = hostsByGroup[group.id] ?? []
+            let machines = machinesByGroup.removeValue(forKey: group.id) ?? []
+            let hosts = hostsByGroup.removeValue(forKey: group.id) ?? []
             if !machines.isEmpty || !hosts.isEmpty {
                 groups.append((id: group.id, title: group.name, machines: machines, hosts: hosts))
             }
         }
         
-        let sectorIDs = Set(groups.map { $0.id })
+        let views = self.groups.arrangedSubviews.compactMap { $0 as? GroupView }
+        let existing = Dictionary(uniqueKeysWithValues: views.map { ($0.id, $0) })
+        let ids = Set(groups.map { $0.id })
+        views.filter { !ids.contains($0.id) }.forEach { $0.removeFromSuperview() }
         
-        // 1. Remove groups that no longer exist
-        self.groups.subviews.compactMap { $0 as? GroupView }.filter { !sectorIDs.contains($0.id) }.forEach { $0.removeFromSuperview() }
-        
-        // 2. Add new / update existing
-        groups.forEach { sector in
-            if let view = self.groups.subviews.compactMap({ $0 as? GroupView }).first(where: { $0.id == sector.id }) {
-                view.update(title: sector.title, machines: sector.machines, hosts: sector.hosts, history: self.hostHistory, metrics: self.metrics)
-            } else {
-                let view = GroupView(id: sector.id, title: sector.title)
-                view.sizeCallback = { [weak self] in self?.recalculateHeight() }
-                view.update(title: sector.title, machines: sector.machines, hosts: sector.hosts, history: self.hostHistory, metrics: self.metrics)
-                self.groups.addArrangedSubview(view)
-            }
-        }
-        
-        // 3. Reorder to match `groups`
         groups.enumerated().forEach { (index, sector) in
-            if let view = self.groups.arrangedSubviews.compactMap({ $0 as? GroupView }).first(where: { $0.id == sector.id }) {
-                self.groups.removeArrangedSubview(view)
+            let view: GroupView
+            if let group = existing[sector.id] {
+                view = group
+                if self.groups.arrangedSubviews[index] !== view {
+                    self.groups.removeArrangedSubview(view)
+                    self.groups.insertArrangedSubview(view, at: index)
+                }
+            } else {
+                view = GroupView(id: sector.id, title: sector.title)
+                view.toggleCallback = { [weak self] group in
+                    guard let self else { return }
+                    group.updateRows(history: self.hostHistory, metrics: self.metrics)
+                    self.syncStreams()
+                    self.recalculateHeight()
+                }
                 self.groups.insertArrangedSubview(view, at: index)
             }
+            view.update(title: sector.title, machines: sector.machines, hosts: sector.hosts)
+            view.updateRows(history: self.hostHistory, metrics: self.metrics)
         }
         
-        self.currentMachineIDs = enabledMachines.map { $0.id }.sorted()
         self.syncStreams()
         
         self.recalculateHeight()
@@ -276,7 +284,17 @@ internal class Popup: PopupWrapper {
 
 private class GroupView: NSStackView {
     public let id: String
-    public var sizeCallback: (() -> Void)?
+    public var toggleCallback: ((GroupView) -> Void)?
+    
+    private var items: [RemoteItem] = []
+    private var rows: [String: RemoteItemView] = [:]
+    fileprivate var visibleMachineIDs: [String] {
+        guard !self.collapsed else { return [] }
+        return self.items.compactMap { item in
+            if case .machine(let machine) = item { return machine.id }
+            return nil
+        }
+    }
     
     private var titleLabel: LabelField?
     private var header: NSStackView?
@@ -358,7 +376,7 @@ private class GroupView: NSStackView {
         self.collapsed.toggle()
         self.body.isHidden = self.collapsed
         self.updateChevron()
-        self.sizeCallback?()
+        self.toggleCallback?(self)
     }
     
     private func updateChevron() {
@@ -366,36 +384,46 @@ private class GroupView: NSStackView {
         self.chevron.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
     }
     
-    public func update(title: String?, machines: [RemoteMachine], hosts: [RemoteHost], history: [String: GridChartData], metrics: [String: RemoteMachineUpdate]) {
+    public func update(title: String?, machines: [RemoteMachine], hosts: [RemoteHost]) {
         if let titleLabel, let title { titleLabel.stringValue = title }
         self.statusDot.setColor(self.aggregateColor(machines: machines, hosts: hosts))
+        self.items = machines.map { .machine($0) } + hosts.map { .host($0) }
         
-        let items: [RemoteItem] = machines.map { .machine($0) } + hosts.map { .host($0) }
-        let ids = Set(items.map { $0.id })
+        guard !self.rows.isEmpty else { return }
+        let ids = Set(self.items.map { $0.id })
+        for (id, row) in self.rows where !ids.contains(id) {
+            row.removeFromSuperview()
+            self.rows.removeValue(forKey: id)
+        }
+    }
+    
+    public func updateRows(history: [String: GridChartData], metrics: [String: RemoteMachineUpdate]) {
+        guard !self.collapsed else { return }
         
-        self.body.subviews.compactMap { $0 as? RemoteItemView }.filter { !ids.contains($0.id) }.forEach { $0.removeFromSuperview() }
-        
-        items.enumerated().forEach { (index, item) in
+        self.items.enumerated().forEach { (index, item) in
             let view: RemoteItemView
-            if let existing = self.body.subviews.compactMap({ $0 as? RemoteItemView }).first(where: { $0.id == item.id }) {
+            if let existing = self.rows[item.id] {
                 view = existing
+                if self.body.arrangedSubviews[index] !== view {
+                    self.body.removeArrangedSubview(view)
+                    self.body.insertArrangedSubview(view, at: index)
+                }
             } else {
                 if case .host(let host) = item {
                     view = RemoteItemView(item, history: history[host.id])
                 } else {
                     view = RemoteItemView(item)
                 }
-                self.body.addArrangedSubview(view)
+                self.rows[item.id] = view
+                self.body.insertArrangedSubview(view, at: index)
             }
             view.update(item, metrics: metrics)
-            self.body.removeArrangedSubview(view)
-            self.body.insertArrangedSubview(view, at: index)
-            view.setLast(index == items.count - 1)
+            view.setLast(index == self.items.count - 1)
         }
     }
     
     fileprivate func machineRow(_ id: String) -> RemoteItemView? {
-        self.body.arrangedSubviews.compactMap { $0 as? RemoteItemView }.first { $0.id == "machine-" + id }
+        self.collapsed ? nil : self.rows["machine-" + id]
     }
     
     private func aggregateColor(machines: [RemoteMachine], hosts: [RemoteHost]) -> NSColor {
@@ -417,7 +445,6 @@ private class GroupView: NSStackView {
 
 private class RemoteItemView: NSStackView {
     private var item: RemoteItem
-    public var id: String { self.item.id }
     
     private let dot = DotView(color: .tertiaryLabelColor)
     private var labelField: LabelField = LabelField()
@@ -427,14 +454,13 @@ private class RemoteItemView: NSStackView {
     private lazy var gpu = RemoteUsageView(symbol: "tv", title: localizedString("GPU"))
     private lazy var disk = RemoteUsageView(symbol: "internaldrive", title: localizedString("Disk"))
     
-    private let grid: GridChartView
+    private weak var grid: GridChartView?
     
     private let separator = RemoteSeparator()
     private let rowHeight: CGFloat
     private var heightConstraint: NSLayoutConstraint?
     
     public init(_ item: RemoteItem, history: GridChartData? = nil) {
-        self.grid = GridChartView(grid: (24, 1), history: history)
         self.item = item
         switch item {
         case .machine: self.rowHeight = 71
@@ -475,7 +501,7 @@ private class RemoteItemView: NSStackView {
         let stats: NSView
         switch item {
         case .machine: stats = self.machineStats()
-        case .host:    stats = self.hostStats()
+        case .host:    stats = self.hostStats(history)
         }
         
         self.addArrangedSubview(header)
@@ -499,7 +525,7 @@ private class RemoteItemView: NSStackView {
         return view
     }
     
-    private func hostStats() -> NSView {
+    private func hostStats(_ history: GridChartData?) -> NSView {
         let view: NSStackView = NSStackView()
         view.spacing = Constants.Popup.margins
         view.orientation = .horizontal
@@ -508,16 +534,16 @@ private class RemoteItemView: NSStackView {
         view.translatesAutoresizingMaskIntoConstraints = false
         view.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 0)
         
-        self.grid.heightAnchor.constraint(equalToConstant: 9).isActive = true
-        
-        view.addArrangedSubview(self.grid)
+        let grid = GridChartView(grid: (24, 1), history: history)
+        grid.heightAnchor.constraint(equalToConstant: 9).isActive = true
+        view.addArrangedSubview(grid)
+        self.grid = grid
         
         return view
     }
     
     public func update(_ item: RemoteItem, metrics: [String: RemoteMachineUpdate]) {
         self.item = item
-        self.grid.historyUpdated()
         self.labelField.stringValue = item.name
         
         switch item {
@@ -525,6 +551,7 @@ private class RemoteItemView: NSStackView {
             self.dot.setColor(machine.online ? .systemGreen : .systemRed)
             self.updateMetrics(metrics[machine.id])
         case .host(let host):
+            self.grid?.historyUpdated()
             self.dot.setColor(host.color)
         }
     }
