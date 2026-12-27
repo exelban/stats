@@ -859,6 +859,7 @@ internal class Popup: PopupWrapper {
         })
     }
     @objc private func toggleFixedScale(_ newValue: Int) {
+        self.chartFixedScale = newValue
         self.chart?.setScale(self.chartScale, Double(self.chartFixedScaleSize.toBytes(newValue)))
         Store.shared.set(key: "\(self.title)_chartFixedScale", value: newValue)
     }
