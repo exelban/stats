@@ -102,6 +102,9 @@
 "60 sec" = "60 с";
 "Eject" = "Выняць";
 "Enable" = "Уключыць";
+"History" = "Гісторыя";
+"Search" = "Пошук";
+"No results" = "Нічога не знойдзена";
 
 // Setup
 "Stats Setup" = "Наладка Stats";
@@ -182,6 +185,7 @@
 "Choose file" = "Выбраць файл";
 "Stress tests" = "Стрэс-тэсты";
 "Keep the menubar items position" = "Захоўваць размяшчэнне элементаў у радку меню";
+"Keep notifications after recovery" = "Захоўваць апавяшчэнні пасля вяртання паказчыкаў да нормы";
 
 // Dashboard
 "Serial number" = "Серыйны нумар";
@@ -252,6 +256,7 @@
 // Module Kit
 "Open module settings" = "Адкрыць налады модуля";
 "Update interval" = "Інтэрвал абнаўлення";
+"Live" = "Зараз";
 "Usage history" = "Гісторыя выкарыстання";
 "Details" = "Падрабязнасці";
 "Top processes" = "Топ працэсаў";
@@ -325,9 +330,6 @@
 "GPU usage threshold" = "Парог нагрузкі на графічны працэсар";
 "GPU usage is" = "Нагрузка на графічны працэсар: %0";
 "ANE utilization" = "Нагрузка на ANE";
-"ANE utilization history" = "Гісторыя нагрузкі на ANE";
-"FPS history" = "Гісторыя FPS";
-"GPU utilization history" = "Гісторыя нагрузкі на графічны працэсар";
 "Memory usage history" = "Гісторыя выкарыстання памяці";
 
 // RAM
