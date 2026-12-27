@@ -178,7 +178,8 @@ internal class Popup: PopupWrapper {
         
         let chart = NetworkChartView(
             frame: NSRect(x: 0, y: 1, width: view.frame.width, height: separator.frame.origin.y - 2),
-            num: self.chartHistory, outColor: self.writeColor, inColor: self.readColor, history: self.activityHistory
+            num: self.chartHistory, reversedOrder: self.reverseOrderState, outColor: self.writeColor, inColor: self.readColor,
+            history: self.activityHistory
         )
         self.chart = chart
         view.isHidden = self.mainDiskID == nil
@@ -501,6 +502,7 @@ internal class Popup: PopupWrapper {
     }
     @objc private func toggleReverseOrder(_ sender: NSControl) {
         self.reverseOrderState = controlState(sender)
+        self.chart?.setReverseOrder(self.reverseOrderState)
         for view in self.diskViews {
             view.setChartReverseOrder(self.reverseOrderState)
         }

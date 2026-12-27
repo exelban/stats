@@ -97,7 +97,7 @@ class KitTests: XCTestCase {
         XCTAssertEqual(TextWidget.parseText("$wifi.channel $wifi.channelWidth").map { $0.value }, ["channelWidth", "channel"])
         XCTAssertEqual(TextWidget.parseText("$upload.total $upload").map { $0.value }, ["total", ""])
     }
-
+    
     func testUnitsGetReadableSpeed_byte() throws {
         XCTAssertEqual(Units(bytes: 0).getReadableSpeed(base: .byte), "0 KB/s")
         XCTAssertEqual(Units(bytes: 999).getReadableSpeed(base: .byte), "0 KB/s")
