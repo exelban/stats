@@ -125,6 +125,7 @@ public class Clock: Module {
         )
         guard self.available else { return }
         
+        self.migrateWidgetOrder()
         self.reader = ClockReader(.clock) { [weak self] value in
             self?.callback(value)
         }
@@ -138,6 +139,20 @@ public class Clock: Module {
         self.setReaders([self.reader])
     }
     
+    private func migrateWidgetOrder() {
+        let migratedKey = "\(self.name)_stackOrderMigrated"
+        guard Store.shared.exist(key: "\(self.name)_list"), !Store.shared.bool(key: migratedKey, defaultValue: false) else { return }
+        
+        for clock in Clock.list {
+            let index = Store.shared.int(key: "stack_\(clock.name)_index", defaultValue: -1)
+            let key = "stack_\(clock.id)_index"
+            if index != -1 && !Store.shared.exist(key: key) {
+                Store.shared.set(key: key, value: index)
+            }
+        }
+        Store.shared.set(key: migratedKey, value: true)
+    }
+    
     private func callback(_ value: Date?) {
         guard let value else { return }
         
@@ -147,7 +162,7 @@ public class Clock: Module {
         for (i, c) in clocks.enumerated() {
             clocks[i].value = value
             if c.enabled {
-                widgetList.append(Stack_t(key: c.name, value: clocks[i].formatted()))
+                widgetList.append(Stack_t(key: c.id, value: clocks[i].formatted(), label: c.name))
             }
         }
         
