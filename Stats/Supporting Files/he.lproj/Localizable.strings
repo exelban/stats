@@ -90,6 +90,7 @@
 "Uninstall" = "הסר התקנה"; // translategemma:4b
 "Uninstalling…" = "מסיר התקנה…";
 "Could not confirm automatic fan control" = "לא ניתן היה לוודא שבקרת המאווררים אוטומטית";
+"Reopen Stats to retry the fan helper update." = "כדי לנסות שוב לעדכן את עוזר המאווררים, יש לפתוח שוב את Stats.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "ייתכן שהמאווררים עדיין במצב ידני. האם להסיר את כלי העזר למאוורר בכל זאת?";
 "Could not uninstall fan helper" = "לא ניתן היה להסיר את כלי העזר למאוורר";
 "1 sec" = "1 שנייה"; // gemma4:31b

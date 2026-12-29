@@ -90,6 +90,7 @@
 "Uninstall" = "Afinstaller"; // gemma4:31b
 "Uninstalling…" = "Afinstallerer…";
 "Could not confirm automatic fan control" = "Kunne ikke bekræfte, at blæserne styres automatisk";
+"Reopen Stats to retry the fan helper update." = "Åbn Stats igen for at prøve at opdatere blæserhjælperen igen.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Blæserne er muligvis stadig i manuel tilstand. Vil du fjerne blæserhjælperen alligevel?";
 "Could not uninstall fan helper" = "Kunne ikke afinstallere blæserhjælperen";
 "1 sec" = "1 sek"; // gemma4:31b

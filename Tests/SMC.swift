@@ -144,7 +144,7 @@ final class SMCTests: XCTestCase {
                     file: StaticString = #filePath, line: UInt = #line) {
         self.fake.put("FS! ", "ui16", [UInt8(initial >> 8), UInt8(initial & 255)])
         self.fake.writes = []
-        self.smc.setFanMode(id, mode: mode)
+        XCTAssertTrue(self.smc.setFanMode(id, mode: mode))
         let data = self.fake.entries["FS! "]!.bytes
         let actual = UInt16(bytes: (data[0], data[1]))
         for bit in 0..<16 {
@@ -327,8 +327,8 @@ final class SMCTests: XCTestCase {
     }
     func testInvalidFanIDsNeverReachDriver() {
         for id in [Int.min, -1, 10, Int.max] {
-            for mode in [FanMode.automatic, .forced, .auto3] { self.smc.setFanMode(id, mode: mode) }
-            self.smc.setFanSpeed(id, speed: 0)
+            for mode in [FanMode.automatic, .forced, .auto3] { XCTAssertFalse(self.smc.setFanMode(id, mode: mode)) }
+            XCTAssertFalse(self.smc.setFanSpeed(id, speed: 0))
         }
         XCTAssertTrue(self.fake.calls.isEmpty)
     }
@@ -416,7 +416,7 @@ final class SMCTests: XCTestCase {
     func testFanSpeedClampsToMaximum() {
         self.fan()
         self.fake.put("F0Mx", "flt ", Float(6000).bytes)
-        self.smc.setFanSpeed(0, speed: Int.max)
+        XCTAssertTrue(self.smc.setFanSpeed(0, speed: Int.max))
         XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(6000).bytes)
         XCTAssertEqual(self.fake.writes, ["F0Tg"])
     }
@@ -647,6 +647,40 @@ final class SMCTests: XCTestCase {
 
 // Fixtures for the actual helper lifecycle declarations compiled by the runner.
 // These never open XPC connections, unregister services, or install helpers.
+final class FanSleepFixture {
+    struct Fan {
+        let id = 0
+        var mode = FanMode.forced
+        var customMode: FanMode? = .forced
+        var customSpeed: Int? = 2200
+    }
+    final class Helper {
+        var modes: [Int] = []
+        func isActive() -> Bool { true }
+        func setFanMode(_ id: Int, mode: Int) { self.modes.append(mode) }
+    }
+    let helper = Helper()
+    var fan = Fan()
+    var speedState = false
+    var speeds: [Int] = []
+    weak var modeButtons: FanSleepFixture?
+    var willSleepSpeed: Int?
+    var debouncer: DispatchWorkItem?
+    var pending: DispatchWorkItem?
+    func setSpeed(value: Int) { self.speeds.append(value) }
+    func setMode(_ mode: FanMode) {
+        self.fan.mode = mode
+        self.fan.customMode = mode
+        self.helper.setFanMode(self.fan.id, mode: mode.rawValue)
+        if !mode.isAutomatic, self.speedState, let speed = self.fan.customSpeed { self.setSpeed(value: speed) }
+    }
+}
+
+final class HelperServerFixture {
+    let smcQueue = DispatchQueue(label: "test.smcQueue")
+    let smc = SMC()
+}
+
 final class FakeHelperEnvironment {
     struct Request {
         let id: Int
@@ -680,7 +714,6 @@ final class FakeHelperProxy: NSObject, HelperProtocol {
     let error: (Error) -> Void
     init(error: @escaping (Error) -> Void) { self.error = error }
     func version(completion: @escaping (String) -> Void) { completion("test") }
-    func setSMCPath(_ path: String) {}
     func setFanMode(id: Int, mode: Int, completion: @escaping (String?) -> Void) {
         let env = FakeHelperEnvironment.current
         env.requests.append(.init(id: id, mode: mode, reply: completion, fail: self.error))
@@ -699,10 +732,16 @@ class HelperClientFixture {
     let plistName = "test.helper.plist"
     var connection: FakeHelperClientConnection? = FakeHelperClientConnection()
     var useModernService = true
+    let smc = SMC()
+    var migrating = false
+    var legacyIsInstalled = false
+    var installState = SMCHelperInstallState.enabled
+    func migrationFailed() { FakeHelperEnvironment.current.events.append("blocked") }
     func helperConnection() -> FakeHelperClientConnection? { self.connection }
     func install(completion: @escaping (SMCHelperInstallState) -> Void) {
+        if case .enabled = self.installState { self.connection = FakeHelperClientConnection() }
         FakeHelperEnvironment.current.events.append("install")
-        completion(.enabled)
+        completion(self.installState)
     }
 }
 
@@ -739,6 +778,28 @@ extension SMCTests {
         self.wait(for: [drained], timeout: 2)
     }
     
+    func testHelperRejectsInvalidFanRequests() {
+        let helper = HelperServerFixture()
+        self.fake.put("FNum", [1])
+        var replies: [String?] = []
+        helper.setFanMode(id: 0, mode: 2) { replies.append($0) }
+        helper.setFanMode(id: 1, mode: 1) { replies.append($0) }
+        helper.setFanSpeed(id: -1, value: 1000) { replies.append($0) }
+        helper.setFanSpeed(id: 0, value: -1) { replies.append($0) }
+        XCTAssertEqual(replies, [nil, nil, nil, nil])
+        XCTAssertTrue(self.fake.writes.isEmpty)
+    }
+    func testHelperReportsFanWriteResult() {
+        let helper = HelperServerFixture()
+        self.fake.put("FNum", [1])
+        self.fan()
+        var replies: [String?] = []
+        helper.setFanSpeed(id: 0, value: 2000) { replies.append($0) }
+        self.fake.firmwareErrors["6:F0Tg"] = 1
+        helper.setFanSpeed(id: 0, value: 3000) { replies.append($0) }
+        XCTAssertEqual(replies, ["", nil])
+        XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(2000).bytes)
+    }
     func testHelperWaitsForItsFirstConnection() {
         XCTAssertFalse(HelperConnectionState().beginShutdownIfIdle())
     }
@@ -974,9 +1035,176 @@ extension SMCTests {
         XCTAssertEqual(results, [false])
         XCTAssertTrue(self.helperEnv.events.isEmpty)
     }
+    func testHelperMigrationWaitsForAutomaticFansBeforeUnregister() {
+        self.fake.put("FNum", [1])
+        self.fan(mode: 1)
+        self.helperEnv.fanCount = 1
+        let client = TestSMCHelper()
+        client.reinstall(from: "1.2.1")
+        XCTAssertTrue(self.helperEnv.events.isEmpty)
+        XCTAssertEqual(self.helperEnv.requests.map { $0.mode }, [0])
+        self.fan(mode: 0)
+        self.helperEnv.requests[0].reply("")
+        self.drainHelperCallbacks()
+        XCTAssertEqual(self.helperEnv.events, ["unregister"])
+        self.helperEnv.unregisterReply?(nil)
+        self.drainHelperCallbacks()
+        XCTAssertEqual(self.helperEnv.events, ["unregister", "invalidate", "install"])
+        XCTAssertFalse(client.migrating)
+    }
+    func testHelperMigrationKeepsOldHelperIfFanIsStillManual() {
+        self.fake.put("FNum", [1])
+        self.fan(mode: 1)
+        self.helperEnv.immediateReplies = true
+        for modern in [true, false] {
+            self.helperEnv.events = []
+            let client = TestSMCHelper()
+            client.useModernService = modern
+            client.reinstall(from: "1.2.1")
+            self.drainHelperCallbacks()
+            XCTAssertEqual(self.helperEnv.events, ["blocked"])
+            XCTAssertNotNil(client.connection)
+            XCTAssertFalse(client.migrating)
+        }
+    }
+    func testHelperMigrationApprovalAndFailureStartInAutomaticMode() {
+        self.fake.put("FNum", [1])
+        self.helperEnv.fanCount = 1
+        for state in [SMCHelperInstallState.requiresApproval, .failed] {
+            self.fan(mode: 1)
+            self.helperEnv.events = []
+            self.helperEnv.requests = []
+            let client = TestSMCHelper()
+            client.installState = state
+            client.reinstall(from: "1.2.1")
+            XCTAssertTrue(self.helperEnv.events.isEmpty)
+            XCTAssertEqual(self.helperEnv.requests.map { $0.mode }, [0])
+            self.fan(mode: 0)
+            self.helperEnv.requests.first?.reply("")
+            self.drainHelperCallbacks()
+            XCTAssertEqual(self.helperEnv.events, ["unregister"])
+            self.helperEnv.unregisterReply?(nil)
+            self.drainHelperCallbacks()
+            XCTAssertEqual(self.helperEnv.events, ["unregister", "invalidate", "install", "notify"])
+            XCTAssertEqual(self.helperEnv.requests.count, 1)
+            XCTAssertFalse(client.migrating)
+        }
+    }
+    func testHelperMigrationStopsOnFailedRestoration() {
+        self.fake.put("FNum", [1])
+        self.fan(mode: 1)
+        self.helperEnv.fanCount = 1
+        let client = TestSMCHelper()
+        client.reinstall(from: "1.2.1")
+        self.helperEnv.requests.first?.reply(nil)
+        self.drainHelperCallbacks()
+        XCTAssertEqual(self.helperEnv.events, ["blocked"])
+        XCTAssertNotNil(client.connection)
+        XCTAssertFalse(client.migrating)
+    }
+    func testHelperLegacyMigrationRequiresAutomaticFans() {
+        self.fake.put("FNum", [1])
+        self.fan(mode: 3)
+        let client = TestSMCHelper()
+        client.useModernService = false
+        client.reinstall(from: "1.2.1")
+        XCTAssertEqual(self.helperEnv.events, ["invalidate", "install"])
+        XCTAssertTrue(self.helperEnv.requests.isEmpty)
+    }
+    func testHelperLegacyCleanupStopsOnUnknownFanState() {
+        let client = TestSMCHelper()
+        client.legacyIsInstalled = true
+        XCTAssertFalse(client.cleanupLegacyInstall())
+        XCTAssertEqual(self.helperEnv.events, ["blocked"])
+        XCTAssertNotNil(client.connection)
+        self.fake.put("FNum", [0])
+        XCTAssertTrue(client.cleanupLegacyInstall())
+        XCTAssertEqual(self.helperEnv.events, ["blocked", "legacy-uninstall", "invalidate"])
+    }
+    #if TEST_ARM64
+    func testARMHelperMigrationChecksFanControlOverride() {
+        self.fake.put("FNum", [1])
+        self.fan(mode: 0)
+        self.fake.put("Ftst", [1])
+        XCTAssertFalse(self.smc.fansAreAutomatic())
+        self.fake.put("Ftst", [0])
+        XCTAssertTrue(self.smc.fansAreAutomatic())
+        self.fake.transportErrors.insert("5:F0md")
+        XCTAssertFalse(self.smc.fansAreAutomatic())
+    }
+    #else
+    func testIntelHelperMigrationChecksFanMask() {
+        self.fake.put("FNum", [2])
+        self.fake.put("FS! ", "ui16", [0, 0])
+        XCTAssertTrue(self.smc.fansAreAutomatic())
+        self.fake.put("FS! ", "ui16", [0, 2])
+        XCTAssertFalse(self.smc.fansAreAutomatic())
+    }
+    #endif
+    func testWakeWithoutSavingKeepsAutomaticMode() {
+        let view = FanSleepFixture()
+        view.sleepListener()
+        view.wakeListener()
+        XCTAssertNil(view.pending)
+        XCTAssertTrue(view.fan.mode.isAutomatic)
+        XCTAssertEqual(view.helper.modes, [0])
+        XCTAssertTrue(view.speeds.isEmpty)
+    }
+    func testWakeRestoresSavedSpeedOnceWithAndWithoutControls() {
+        for loaded in [true, false] {
+            let view = FanSleepFixture()
+            if loaded { view.modeButtons = view }
+            view.speedState = true
+            view.sleepListener()
+            view.wakeListener()
+            XCTAssertTrue(view.speeds.isEmpty)
+            view.pending?.perform()
+            XCTAssertEqual(view.helper.modes, [0, 1])
+            XCTAssertEqual(view.speeds, [2200])
+            XCTAssertNil(view.willSleepSpeed)
+        }
+    }
+    func testWakeRechecksSaveSettingBeforeRestoring() {
+        let view = FanSleepFixture()
+        view.speedState = true
+        view.sleepListener()
+        view.wakeListener()
+        view.speedState = false
+        view.pending?.perform()
+        XCTAssertEqual(view.helper.modes, [0])
+        XCTAssertTrue(view.speeds.isEmpty)
+    }
+    func testWakeWithAutomaticModeIgnoresOldSpeed() {
+        let view = FanSleepFixture()
+        view.speedState = true
+        view.fan.mode = .automatic
+        view.fan.customMode = .automatic
+        view.sleepListener()
+        view.wakeListener()
+        XCTAssertNil(view.pending)
+        XCTAssertTrue(view.helper.modes.isEmpty)
+        XCTAssertTrue(view.speeds.isEmpty)
+    }
+    func testWakeDoesNotOverwriteManualChanges() {
+        let view = FanSleepFixture()
+        view.speedState = true
+        view.sleepListener()
+        view.wakeListener()
+        view.fan.mode = .forced
+        view.pending?.perform()
+        XCTAssertEqual(view.helper.modes, [0])
+        XCTAssertTrue(view.speeds.isEmpty)
+    }
+    func testSleepCancelsPendingSpeedChanges() {
+        let view = FanSleepFixture()
+        let task = DispatchWorkItem { XCTFail("stale speed request") }
+        view.debouncer = task
+        view.sleepListener()
+        XCTAssertTrue(task.isCancelled)
+    }
     func testHelperReinstallWaitsForRestorationAndUnregister() {
         let client = TestSMCHelper()
-        client.reinstall()
+        client.reinstall(from: "1.3.0")
         XCTAssertTrue(self.helperEnv.events.isEmpty)
         self.helperEnv.requests[0].reply("")
         self.helperEnv.requests[1].reply("")
@@ -988,7 +1216,7 @@ extension SMCTests {
     }
     func testHelperReinstallStopsOnRestorationFailure() {
         let client = TestSMCHelper()
-        client.reinstall()
+        client.reinstall(from: "1.3.0")
         self.helperEnv.requests[0].reply(nil)
         self.helperEnv.requests[1].reply("")
         self.drainHelperCallbacks()
@@ -997,7 +1225,7 @@ extension SMCTests {
     func testHelperReinstallStopsOnUnregisterFailure() {
         self.helperEnv.immediateReplies = true
         let client = TestSMCHelper()
-        client.reinstall()
+        client.reinstall(from: "1.3.0")
         self.drainHelperCallbacks()
         self.helperEnv.unregisterReply?(self.helperEnv.error)
         self.drainHelperCallbacks()
@@ -1006,7 +1234,7 @@ extension SMCTests {
     func testHelperLegacyReinstallWaitsForRestoration() {
         let client = TestSMCHelper()
         client.useModernService = false
-        client.reinstall()
+        client.reinstall(from: "1.3.0")
         XCTAssertTrue(self.helperEnv.events.isEmpty)
         self.helperEnv.requests[0].reply("")
         self.helperEnv.requests[1].reply("")

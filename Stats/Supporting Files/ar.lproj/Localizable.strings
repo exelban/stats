@@ -90,6 +90,7 @@
 "Uninstall" = "إلغاء التثبيت"; // translategemma:4b
 "Uninstalling…" = "جارٍ إلغاء التثبيت…";
 "Could not confirm automatic fan control" = "تعذّر التأكد من أن التحكم بالمراوح تلقائي";
+"Reopen Stats to retry the fan helper update." = "افتح Stats مجددًا لإعادة محاولة تحديث مساعد المروحة.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "قد تظل المراوح في الوضع اليدوي. هل تريد إزالة مساعد المروحة على أي حال؟";
 "Could not uninstall fan helper" = "تعذّر إلغاء تثبيت مساعد المروحة";
 "1 sec" = "1 ثانية"; // translategemma:4b

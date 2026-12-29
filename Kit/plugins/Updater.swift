@@ -175,14 +175,17 @@ public class Updater {
     }
     
     public func install(path: String, completion: @escaping (_ error: String?) -> Void) {
-        let dmg = path.replacingOccurrences(of: "file://", with: "")
+        let dmg = URL(string: path).flatMap { $0.isFileURL ? $0.path : nil } ?? path
         let pwd = Bundle.main.bundleURL.deletingLastPathComponent().path
         
         guard FileManager.default.fileExists(atPath: dmg) else {
             completion("DMG not found at \(dmg)")
             return
         }
-        let needsElevation = !FileManager.default.isWritableFile(atPath: pwd)
+        guard geteuid() != 0 else {
+            completion("Run Stats as a regular user to install updates.")
+            return
+        }
         
         let diff = (Int(Date().timeIntervalSince1970) - self.lastInstallTS) / 60
         if diff <= 3 {
@@ -231,45 +234,28 @@ public class Updater {
         
         print("DMG signature validated")
         
-        let scriptSrc = (mountedApp as NSString).appendingPathComponent("Contents/Resources/Scripts/updater.sh")
-        let scriptDst = (NSTemporaryDirectory() as NSString).appendingPathComponent("stats-updater-\(UUID().uuidString).sh")
-        do {
-            if FileManager.default.fileExists(atPath: scriptDst) {
-                try FileManager.default.removeItem(atPath: scriptDst)
-            }
-            try FileManager.default.copyItem(atPath: scriptSrc, toPath: scriptDst)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scriptDst)
-        } catch {
+        guard FileManager.default.isWritableFile(atPath: pwd) else {
             _ = self.runProcess("/usr/bin/hdiutil", ["detach", mountPoint, "-force"])
-            completion("failed to stage updater script: \(error)")
+            try? FileManager.default.removeItem(atPath: mountPoint)
+            DispatchQueue.main.async {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: dmg)])
+            }
+            completion("This folder requires administrator permission. Quit Stats, open the downloaded disk image and replace Stats.app in Finder.")
             return
         }
         
-        print("Script staged at \(scriptDst)")
-        
-        let scriptArgs = [
-            scriptDst, "--app", pwd, "--dmg", dmg, "--mount", mountPoint,
-            "--user", String(getuid()), "--pid", String(getpid())
-        ]
-        
-        if needsElevation {
-            if let err = self.runElevated("/bin/bash", args: scriptArgs) {
-                _ = self.runProcess("/usr/bin/hdiutil", ["detach", mountPoint, "-force"])
-                try? FileManager.default.removeItem(atPath: scriptDst)
-                try? FileManager.default.removeItem(atPath: mountPoint)
-                completion("elevated install failed: \(err)")
-                return
-            }
-        } else {
+        let script = (mountedApp as NSString).appendingPathComponent("Contents/Resources/Scripts/updater.sh")
+        do {
+            let source = try String(contentsOfFile: script, encoding: .utf8)
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/bin/bash")
-            task.arguments = scriptArgs
-            do {
-                try task.run()
-            } catch {
-                completion("failed to launch updater: \(error)")
-                return
-            }
+            task.arguments = ["-c", source, "updater.sh", "--app", pwd, "--dmg", dmg, "--mount", mountPoint, "--pid", String(getpid())]
+            try task.run()
+        } catch {
+            _ = self.runProcess("/usr/bin/hdiutil", ["detach", mountPoint, "-force"])
+            try? FileManager.default.removeItem(atPath: mountPoint)
+            completion("failed to launch updater: \(error)")
+            return
         }
         
         print("Run updater.sh with app: \(pwd) and dmg: \(dmg)")
@@ -328,47 +314,6 @@ public class Updater {
             return nil
         }
         return dict[kSecCodeInfoTeamIdentifier as String] as? String
-    }
-    
-    private func runElevated(_ tool: String, args: [String]) -> String? {
-        var authRef: AuthorizationRef?
-        let createStatus = AuthorizationCreate(nil, nil, [], &authRef)
-        guard createStatus == errAuthorizationSuccess, let authRef else {
-            return "AuthorizationCreate failed (\(createStatus))"
-        }
-        defer { AuthorizationFree(authRef, [.destroyRights]) }
-        
-        // AuthorizationExecuteWithPrivileges is deprecated since 10.7 but still functional;
-        // resolve via dlsym to avoid the compile-time deprecation warning.
-        typealias AEWPFn = @convention(c) (
-            AuthorizationRef,
-            UnsafePointer<CChar>,
-            AuthorizationFlags,
-            UnsafePointer<UnsafeMutablePointer<CChar>?>,
-            UnsafeMutablePointer<UnsafeMutablePointer<FILE>?>?
-        ) -> OSStatus
-        guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "AuthorizationExecuteWithPrivileges") else {
-            return "AuthorizationExecuteWithPrivileges unavailable"
-        }
-        let aewp = unsafeBitCast(sym, to: AEWPFn.self)
-        
-        var cArgs: [UnsafeMutablePointer<CChar>?] = args.map { strdup($0) }
-        cArgs.append(nil)
-        defer { cArgs.forEach { free($0) } }
-        
-        let result: OSStatus = tool.withCString { toolPtr in
-            cArgs.withUnsafeMutableBufferPointer { buf in
-                aewp(authRef, toolPtr, [], buf.baseAddress!, nil)
-            }
-        }
-        
-        if result == errAuthorizationCanceled {
-            return "user canceled"
-        }
-        if result != errAuthorizationSuccess {
-            return "AuthorizationExecuteWithPrivileges failed (\(result))"
-        }
-        return nil
     }
     
     private func runProcess(_ launch: String, _ args: [String]) -> (output: String, error: String, exit: Int32) {

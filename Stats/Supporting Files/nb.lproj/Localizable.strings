@@ -90,6 +90,7 @@
 "Uninstall" = "Avinstaller"; // gemma4:31b
 "Uninstalling…" = "Avinstallerer…";
 "Could not confirm automatic fan control" = "Kunne ikke bekrefte at viftene styres automatisk";
+"Reopen Stats to retry the fan helper update." = "Åpne Stats igjen for å prøve å oppdatere viftehjelperen på nytt.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Viftene kan fortsatt være i manuell modus. Vil du fjerne viftehjelperen likevel?";
 "Could not uninstall fan helper" = "Kunne ikke avinstallere viftehjelperen";
 "1 sec" = "1 sek"; // gemma4:31b

@@ -90,6 +90,7 @@
 "Uninstall" = "Copot pemasangan"; // gemma4:31b
 "Uninstalling…" = "Mencopot pemasangan…";
 "Could not confirm automatic fan control" = "Tidak dapat memastikan bahwa kipas dikendalikan secara otomatis";
+"Reopen Stats to retry the fan helper update." = "Buka kembali Stats untuk mencoba lagi memperbarui asisten kipas.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Kipas mungkin masih dalam mode manual. Tetap hapus pembantu kipas?";
 "Could not uninstall fan helper" = "Tidak dapat mencopot pemasangan pembantu kipas";
 "1 sec" = "1 detik"; // translategemma:4b

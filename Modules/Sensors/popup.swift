@@ -565,7 +565,6 @@ internal class FanView: NSStackView {
             return self.fan.value
         }
     }
-    private var resetModeAfterSleep: Bool = false
     private var controlState: Bool
     private var helperInstalled: Bool = false
     private var helperButton: NSButton? = nil
@@ -578,8 +577,7 @@ internal class FanView: NSStackView {
         self.edgeInsets.top + self.edgeInsets.bottom + (self.spacing*CGFloat(self.arrangedSubviews.count))
     }
     
-    private var willSleepMode: FanMode? = nil // fan mode before sleep
-    private var willSleepSpeed: Int? = nil // fan speed before sleep
+    private var willSleepSpeed: Int? = nil
     
     public init(_ fan: Fan, width: CGFloat, callback: @escaping (() -> Void)) {
         self.fan = fan
@@ -701,6 +699,7 @@ internal class FanView: NSStackView {
             height: view.frame.height - 8
         ), mode: self.fan.mode)
         buttons.callback = { [weak self] (mode: FanMode) in
+            self?.debouncer?.cancel()
             if let fan = self?.fan, mode == .automatic || fan.mode != mode {
                 self?.fan.mode = mode
                 self?.fan.customMode = mode
@@ -709,6 +708,7 @@ internal class FanView: NSStackView {
             self?.toggleControlView(mode == .forced)
         }
         buttons.off = { [weak self] in
+            self?.debouncer?.cancel()
             if let fan = self?.fan {
                 if self?.fan.mode != .forced {
                     self?.fan.mode = .forced
@@ -721,6 +721,7 @@ internal class FanView: NSStackView {
             self?.toggleControlView(false)
         }
         buttons.turbo = { [weak self] in
+            self?.debouncer?.cancel()
             if let fan = self?.fan {
                 if self?.fan.mode != .forced {
                     self?.fan.mode = .forced
@@ -855,12 +856,9 @@ internal class FanView: NSStackView {
         self.debouncer?.cancel()
         
         let task = DispatchWorkItem { [weak self] in
-            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
-                if let id = self?.fan.id {
-                    SMCHelper.shared.setFanSpeed(id, speed: value)
-                }
-                then()
-            }
+            guard let self else { return }
+            SMCHelper.shared.setFanSpeed(self.fan.id, speed: value)
+            then()
         }
         
         self.debouncer = task
@@ -910,43 +908,37 @@ internal class FanView: NSStackView {
     }
     
     @objc private func wakeListener() {
-        self.resetModeAfterSleep = true
+        defer { self.willSleepSpeed = nil }
+        guard self.speedState, let speed = self.willSleepSpeed else { return }
         
-        if self.speedState {
-            if let mode = self.willSleepMode, let speed = self.willSleepSpeed {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                    guard let self else { return }
-                    SMCHelper.shared.setFanMode(self.fan.id, mode: mode.rawValue)
-                    self.modeButtons?.setMode(mode)
-                    if !mode.isAutomatic {
-                        self.setSpeed(value: speed, then: { [weak self] in
-                            DispatchQueue.main.async { [weak self] in
-                                self?.sliderValueField?.textColor = .systemBlue
-                            }
-                        })
-                    }
-                }
+        let task = DispatchWorkItem { [weak self] in
+            guard let self, self.speedState, self.fan.mode.isAutomatic else { return }
+            if let buttons = self.modeButtons {
+                buttons.setMode(.forced)
+            } else {
+                self.fan.mode = .forced
+                self.fan.customMode = .forced
+                SMCHelper.shared.setFanMode(self.fan.id, mode: FanMode.forced.rawValue)
+                self.setSpeed(value: speed)
             }
-            self.willSleepMode = nil
-            self.willSleepSpeed = nil
         }
-        
-        if let value = self.fan.customSpeed, !self.fan.mode.isAutomatic {
-            self.setSpeed(value: value, then: { [weak self] in
-                DispatchQueue.main.async { [weak self] in
-                    self?.sliderValueField?.textColor = .systemBlue
-                }
-            })
-        }
+        self.debouncer = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: task)
     }
     
     @objc private func sleepListener() {
+        self.debouncer?.cancel()
+        self.willSleepSpeed = nil
         guard SMCHelper.shared.isActive(), let mode = self.fan.customMode, !mode.isAutomatic else { return }
         
-        self.willSleepMode = mode
-        self.willSleepSpeed = self.fan.customSpeed
-        SMCHelper.shared.setFanMode(self.fan.id, mode: FanMode.automatic.rawValue)
-        self.modeButtons?.setMode(.automatic)
+        if self.speedState { self.willSleepSpeed = self.fan.customSpeed }
+        if let buttons = self.modeButtons {
+            buttons.setMode(.automatic)
+        } else {
+            self.fan.mode = .automatic
+            self.fan.customMode = .automatic
+            SMCHelper.shared.setFanMode(self.fan.id, mode: FanMode.automatic.rawValue)
+        }
     }
     
     @objc private func syncFanSpeed(_ notification: Notification) {
@@ -972,15 +964,6 @@ internal class FanView: NSStackView {
                 self.fan.value = value.value
                 
                 self.speedView?.update(value, format: self.fanValue)
-                
-                if self.resetModeAfterSleep && !value.mode.isAutomatic {
-                    if self.sliderValueField?.stringValue.isEmpty != true && self.slider?.doubleValue != value.value {
-                        self.slider?.doubleValue = value.value
-                        self.sliderValueField?.stringValue = ""
-                    }
-                    self.modeButtons?.setMode(.forced)
-                    self.resetModeAfterSleep = false
-                }
                 
                 self.ready = true
             }

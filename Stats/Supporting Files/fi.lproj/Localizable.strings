@@ -90,6 +90,7 @@
 "Uninstall" = "Poista asennus"; // translategemma:4b
 "Uninstalling…" = "Poistetaan asennusta…";
 "Could not confirm automatic fan control" = "Tuulettimien automaattista ohjausta ei voitu vahvistaa";
+"Reopen Stats to retry the fan helper update." = "Avaa Stats uudelleen, jotta tuuletinavustajan päivitystä yritetään uudelleen.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Tuulettimet saattavat edelleen olla käsiohjauksessa. Poistetaanko tuuletinavustaja silti?";
 "Could not uninstall fan helper" = "Tuuletinavustajaa ei voitu poistaa";
 "1 sec" = "1 sek"; // gemma4:31b

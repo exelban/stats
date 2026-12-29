@@ -90,6 +90,7 @@
 "Uninstall" = "Deinstalleren"; // gemma4:31b
 "Uninstalling…" = "Bezig met verwijderen…";
 "Could not confirm automatic fan control" = "Kan niet bevestigen dat de ventilatoren automatisch worden geregeld";
+"Reopen Stats to retry the fan helper update." = "Open Stats opnieuw om nogmaals te proberen de ventilatorhulp bij te werken.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "De ventilatoren staan mogelijk nog in de handmatige modus. Wil je de ventilator-helper toch verwijderen?";
 "Could not uninstall fan helper" = "Kan de ventilator-helper niet verwijderen";
 "1 sec" = "1 seconde"; // translategemma:4b

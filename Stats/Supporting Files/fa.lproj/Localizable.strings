@@ -90,6 +90,7 @@
 "Uninstall" = "حذف نصب";
 "Uninstalling…" = "در حال حذف…";
 "Could not confirm automatic fan control" = "تأیید کنترل خودکار فن‌ها ممکن نشد";
+"Reopen Stats to retry the fan helper update." = "برای تلاش دوباره جهت به‌روزرسانی دستیار فن، Stats را دوباره باز کنید.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "ممکن است فن‌ها هنوز در حالت دستی باشند. با این حال ابزار کمکی فن حذف شود؟";
 "Could not uninstall fan helper" = "حذف ابزار کمکی فن ممکن نشد";
 "1 sec" = "۱ ثانیه"; // translategemma:4b

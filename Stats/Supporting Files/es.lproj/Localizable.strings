@@ -90,6 +90,7 @@
 "Uninstall" = "Desinstalar"; // translategemma:4b
 "Uninstalling…" = "Desinstalando…";
 "Could not confirm automatic fan control" = "No se pudo confirmar el control automático de los ventiladores";
+"Reopen Stats to retry the fan helper update." = "Vuelve a abrir Stats para reintentar la actualización del asistente de ventiladores.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Es posible que los ventiladores sigan en modo manual. ¿Quieres desinstalar el asistente del ventilador de todos modos?";
 "Could not uninstall fan helper" = "No se pudo desinstalar el asistente del ventilador";
 "1 sec" = "1 seg"; // gemma4:31b

@@ -90,6 +90,7 @@
 "Uninstall" = "Odinstalovať"; // gemma4:31b
 "Uninstalling…" = "Prebieha odinštalovanie…";
 "Could not confirm automatic fan control" = "Nepodarilo sa overiť automatické riadenie ventilátorov";
+"Reopen Stats to retry the fan helper update." = "Znova otvorte Stats, aby sa zopakoval pokus o aktualizáciu pomocníka na ovládanie ventilátorov.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Ventilátory môžu byť stále v manuálnom režime. Chcete napriek tomu odstrániť pomocníka pre ventilátor?";
 "Could not uninstall fan helper" = "Nepodarilo sa odinštalovať pomocníka pre ventilátor";
 "1 sec" = "1 sek"; // gemma4:31b

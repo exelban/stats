@@ -90,6 +90,7 @@
 "Uninstall" = "Deinstaliraj"; // translategemma:4b
 "Uninstalling…" = "Deinstalacija u tijeku…";
 "Could not confirm automatic fan control" = "Nije bilo moguće potvrditi automatsko upravljanje ventilatorima";
+"Reopen Stats to retry the fan helper update." = "Ponovno otvorite Stats kako biste ponovno pokušali ažurirati pomoćnik za ventilatore.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Ventilatori su možda još uvijek u ručnom načinu rada. Želite li ipak ukloniti pomoćnika za ventilator?";
 "Could not uninstall fan helper" = "Nije bilo moguće deinstalirati pomoćnika za ventilator";
 "1 sec" = "1 sek"; // gemma4:31b

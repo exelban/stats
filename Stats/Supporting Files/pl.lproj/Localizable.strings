@@ -90,6 +90,7 @@
 "Uninstall" = "Odinstaluj";
 "Uninstalling…" = "Odinstalowywanie…";
 "Could not confirm automatic fan control" = "Nie udało się potwierdzić automatycznego sterowania wentylatorami";
+"Reopen Stats to retry the fan helper update." = "Otwórz ponownie Stats, aby ponowić próbę aktualizacji narzędzia do sterowania wentylatorami.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Wentylatory mogą nadal działać w trybie ręcznym. Czy mimo to usunąć narzędzie do sterowania wentylatorami?";
 "Could not uninstall fan helper" = "Nie udało się odinstalować narzędzia do sterowania wentylatorami";
 "1 sec" = "1 sek";

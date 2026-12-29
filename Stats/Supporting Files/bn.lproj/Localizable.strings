@@ -90,6 +90,7 @@
 "Uninstall" = "আনইনস্টল করুন";
 "Uninstalling…" = "আনইনস্টল করা হচ্ছে…";
 "Could not confirm automatic fan control" = "ফ্যানের নিয়ন্ত্রণ স্বয়ংক্রিয় কি না তা নিশ্চিত করা যায়নি";
+"Reopen Stats to retry the fan helper update." = "ফ্যান সহায়ক আপডেট করার জন্য আবার চেষ্টা করতে Stats আবার খুলুন।";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "ফ্যানগুলো এখনও ম্যানুয়াল মোডে থাকতে পারে। তবুও কি ফ্যান হেল্পারটি সরিয়ে ফেলবেন?";
 "Could not uninstall fan helper" = "ফ্যান হেল্পারটি আনইনস্টল করা যায়নি";
 "1 sec" = "1 সেকেন্ড";

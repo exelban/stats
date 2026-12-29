@@ -90,6 +90,7 @@
 "Uninstall" = "Kaldır";
 "Uninstalling…" = "Kaldırılıyor…";
 "Could not confirm automatic fan control" = "Otomatik fan denetimi doğrulanamadı";
+"Reopen Stats to retry the fan helper update." = "Fan yardımcısını güncellemeyi yeniden denemek için Stats’ı tekrar açın.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Fanlar hâlâ elle denetim modunda olabilir. Fan yardımcısı yine de kaldırılsın mı?";
 "Could not uninstall fan helper" = "Fan yardımcısı kaldırılamadı";
 "1 sec" = "1 sn";

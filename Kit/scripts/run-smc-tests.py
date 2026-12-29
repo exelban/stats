@@ -48,9 +48,16 @@ def helper_source():
     server = (ROOT / "SMC/Helper/main.swift").read_text()
     state = swift_block(server, "final class HelperConnectionState {")
     state = state.replace("NSXPCConnection", "FakeHelperClientConnection")
+    operations = "\n".join(swift_block(server, declaration) for declaration in (
+        "private func hasFan(", "func setFanMode(", "func setFanSpeed(", "func resetFanControl(",
+    ))
+    operations = operations.replace("#if arch(arm64)", "#if TEST_ARM64").replace("SMC.shared", "self.smc")
     client = (ROOT / "Kit/helpers.swift").read_text()
     methods = "\n".join(swift_block(client, declaration) for declaration in (
-        "private func reinstall()",
+        "private func reinstall(from",
+        "private func prepareForMigration(",
+        "private func cleanupLegacyInstall()",
+        "private func unregister(silent:",
         "private func helper(_ completion:",
         "private func restoreFanModes(completion:",
         "public func uninstall(silent:",
@@ -58,11 +65,19 @@ def helper_source():
     ))
     methods = methods.replace("private func", "func")
     methods = methods.replace('SMC.shared.getValue("FNum")', "FakeHelperEnvironment.current.fanCount")
+    methods = methods.replace("SMC.shared.fansAreAutomatic()", "self.smc.fansAreAutomatic()")
     methods = methods.replace("if #available(macOS 13, *)", "if self.useModernService")
     methods = methods.replace("SMAppService.", "FakeHelperService.")
     methods = methods.replace("NotificationCenter.default", "FakeHelperNotifications.default")
-    methods = methods.replace('Bundle.main.path(forResource: "smc", ofType: nil)!', '"/mock/smc"')
+    popup = (ROOT / "Modules/Sensors/popup.swift").read_text()
+    listeners = "\n".join(swift_block(popup, declaration) for declaration in (
+        "@objc private func sleepListener()", "@objc private func wakeListener()",
+    ))
+    listeners = listeners.replace("@objc private func", "func").replace("SMCHelper.shared", "self.helper")
+    listeners = listeners.replace("DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: task)", "self.pending = task")
     return ("import Foundation\n" + state + "\n" +
+            "extension FanSleepFixture {\n" + listeners + "\n}\n" +
+            "extension HelperServerFixture {\n" + operations + "\n}\n" +
             swift_block(client, "public enum SMCHelperInstallState {") + "\n" +
             "final class TestSMCHelper: HelperClientFixture {\n" + methods + "\n}\n")
 
@@ -83,7 +98,7 @@ def run(analyze=False):
         source, count = re.subn(r"\b" + name + r"(?=\()", "mock" + name, source)
         if not count:
             raise RuntimeError(f"Missing expected OS boundary: {name}")
-    source = source.replace("#if arch(arm64)", "#if TEST_ARM64")
+    source = source.replace("arch(arm64)", "TEST_ARM64")
     if re.search(r"\b(?:" + "|".join(BOUNDARIES) + r")\s*\(", source):
         raise RuntimeError("An unmocked OS call remains")
     tests = (TESTS / "SMC.swift").read_text()

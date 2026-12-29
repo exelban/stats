@@ -1077,9 +1077,10 @@ public class SMCHelper {
     }
     
     private var connection: NSXPCConnection? = nil
+    private var migrating = false
     
     public func setFanSpeed(_ id: Int, speed: Int) {
-        guard let helper = self.helper(nil) else { return }
+        guard !self.migrating, let helper = self.helper(nil) else { return }
         helper.setFanSpeed(id: id, value: speed) { result in
             if let result, !result.isEmpty {
                 NSLog("set fan speed: \(result)")
@@ -1088,7 +1089,7 @@ public class SMCHelper {
     }
     
     public func setFanMode(_ id: Int, mode: Int) {
-        guard let helper = self.helper(nil) else { return }
+        guard !self.migrating, let helper = self.helper(nil) else { return }
         helper.setFanMode(id: id, mode: mode) { result in
             if let result, !result.isEmpty {
                 NSLog("set fan mode: \(result)")
@@ -1107,7 +1108,7 @@ public class SMCHelper {
     
     public func checkForUpdate() {
         if #available(macOS 13, *) {
-            self.cleanupLegacyInstall()
+            guard self.cleanupLegacyInstall() else { return }
             let status = SMAppService.daemon(plistName: self.plistName).status
             guard status == .enabled else {
                 print("SMC helper update check skipped: service status \(status.rawValue) for \(Bundle.main.bundleURL.path)")
@@ -1129,28 +1130,80 @@ public class SMCHelper {
         helper.version { installedHelperVersion in
             guard installedHelperVersion != helperVersion else { return }
             print("new version of SMC helper is detected (\(installedHelperVersion) -> \(helperVersion)), going to update...")
-            self.reinstall()
+            DispatchQueue.main.async {
+                self.reinstall(from: installedHelperVersion)
+            }
         }
     }
     
-    private func reinstall() {
-        let completion: (SMCHelperInstallState) -> Void = { state in
-            if case .enabled = state {
-                print("the new version of SMC helper was successfully installed")
-            } else {
-                print("error when installing a new version of the SMC helper")
+    private func reinstall(from version: String) {
+        guard !self.migrating else { return }
+        self.migrating = true
+        
+        let replace: (Bool) -> Void = { ready in
+            guard ready else {
+                self.migrating = false
+                return
+            }
+            self.install { state in
+                self.migrating = false
+                if case .enabled = state {
+                    print("the new version of SMC helper was successfully installed")
+                } else {
+                    print("error when installing a new version of the SMC helper")
+                    NotificationCenter.default.post(name: .fanHelperState, object: nil, userInfo: ["state": false])
+                }
             }
         }
         
-        self.uninstall(silent: true) { success in
-            guard success else { return }
-            self.install(completion: completion)
+        guard version.compare("1.3.0", options: .numeric) == .orderedAscending else {
+            self.uninstall(silent: true, completion: replace)
+            return
         }
+        
+        self.prepareForMigration { ready in
+            guard ready else {
+                replace(false)
+                return
+            }
+            if #available(macOS 13, *) {
+                self.unregister(silent: true, completion: replace)
+            } else {
+                self.connection?.invalidate()
+                self.connection = nil
+                replace(true)
+            }
+        }
+    }
+    
+    private func prepareForMigration(completion: @escaping (Bool) -> Void) {
+        // Older helpers may have no SMC tool configured. Verify hardware state before giving up the connection.
+        if SMC.shared.fansAreAutomatic() {
+            completion(true)
+            return
+        }
+        
+        self.restoreFanModes { restored in
+            guard restored, SMC.shared.fansAreAutomatic() else {
+                self.migrationFailed()
+                completion(false)
+                return
+            }
+            completion(true)
+        }
+    }
+    
+    private func migrationFailed() {
+        showAlert(localizedString("Could not confirm automatic fan control"),
+                  localizedString("Reopen Stats to retry the fan helper update."), .warning)
     }
     
     public func install(completion: @escaping (_ state: SMCHelperInstallState) -> Void) {
         if #available(macOS 13, *) {
-            self.cleanupLegacyInstall()
+            guard self.cleanupLegacyInstall() else {
+                completion(.failed)
+                return
+            }
             let service = SMAppService.daemon(plistName: self.plistName)
             if service.status == .enabled {
                 completion(.enabled)
@@ -1199,12 +1252,18 @@ public class SMCHelper {
     }
     
     @available(macOS 13, *)
-    private func cleanupLegacyInstall() {
-        guard self.legacyIsInstalled, let helper = self.helper(nil) else { return }
+    private func cleanupLegacyInstall() -> Bool {
+        guard self.legacyIsInstalled else { return true }
+        guard SMC.shared.fansAreAutomatic() else {
+            self.migrationFailed()
+            return false
+        }
+        guard let helper = self.helper(nil) else { return false }
         print("legacy SMC helper detected, removing it before registering the SMAppService daemon")
         helper.uninstall()
         self.connection?.invalidate()
         self.connection = nil
+        return true
     }
     
     private func installLegacy(completion: @escaping (_ state: SMCHelperInstallState) -> Void) {
@@ -1260,9 +1319,9 @@ public class SMCHelper {
         let connection = NSXPCConnection(machServiceName: "eu.exelban.Stats.SMC.Helper", options: .privileged)
         connection.exportedObject = self
         connection.remoteObjectInterface = NSXPCInterface(with: HelperProtocol.self)
-        connection.invalidationHandler = { [weak self] in
-            self?.connection?.invalidationHandler = nil
-            OperationQueue.main.addOperation { [weak self] in
+        connection.invalidationHandler = { [weak self, weak connection] in
+            OperationQueue.main.addOperation { [weak self, weak connection] in
+                guard let connection, self?.connection === connection else { return }
                 self?.connection = nil
             }
         }
@@ -1285,8 +1344,6 @@ public class SMCHelper {
             completion?(false)
             return nil
         }
-        
-        service.setSMCPath(Bundle.main.path(forResource: "smc", ofType: nil)!)
         
         return service
     }
@@ -1338,21 +1395,7 @@ public class SMCHelper {
                 return
             }
             if #available(macOS 13, *) {
-                SMAppService.daemon(plistName: self.plistName).unregister { error in
-                    DispatchQueue.main.async {
-                        if let error {
-                            print("failed to unregister SMC helper daemon: \(error.localizedDescription)")
-                            completion(false)
-                            return
-                        }
-                        self.connection?.invalidate()
-                        self.connection = nil
-                        if !silent {
-                            NotificationCenter.default.post(name: .fanHelperState, object: nil, userInfo: ["state": false])
-                        }
-                        completion(true)
-                    }
-                }
+                self.unregister(silent: silent, completion: completion)
                 return
             }
             guard let helper = self.helper(nil) else {
@@ -1364,6 +1407,25 @@ public class SMCHelper {
                 NotificationCenter.default.post(name: .fanHelperState, object: nil, userInfo: ["state": false])
             }
             completion(true)
+        }
+    }
+    
+    @available(macOS 13, *)
+    private func unregister(silent: Bool, completion: @escaping (Bool) -> Void) {
+        SMAppService.daemon(plistName: self.plistName).unregister { error in
+            DispatchQueue.main.async {
+                if let error {
+                    print("failed to unregister SMC helper daemon: \(error.localizedDescription)")
+                    completion(false)
+                    return
+                }
+                self.connection?.invalidate()
+                self.connection = nil
+                if !silent {
+                    NotificationCenter.default.post(name: .fanHelperState, object: nil, userInfo: ["state": false])
+                }
+                completion(true)
+            }
         }
     }
 }

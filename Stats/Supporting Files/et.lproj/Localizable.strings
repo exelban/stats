@@ -90,6 +90,7 @@
 "Uninstall" = "Desinstalleeri";
 "Uninstalling…" = "Desinstallimine…";
 "Could not confirm automatic fan control" = "Ventilaatorite automaatset juhtimist ei õnnestunud kinnitada";
+"Reopen Stats to retry the fan helper update." = "Ventilaatorite abiprogrammi uuendamise uuesti proovimiseks ava Stats uuesti.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Ventilaatorid võivad endiselt olla käsitsijuhtimisel. Kas eemaldada ventilaatoriabiline sellest hoolimata?";
 "Could not uninstall fan helper" = "Ventilaatoriabilist ei õnnestunud desinstallida";
 "1 sec" = "1 sekund";

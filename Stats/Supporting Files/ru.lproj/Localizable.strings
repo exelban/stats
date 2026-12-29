@@ -90,6 +90,7 @@
 "Uninstall" = "Удалить";
 "Uninstalling…" = "Удаление…";
 "Could not confirm automatic fan control" = "Не удалось подтвердить автоматическое управление вентиляторами";
+"Reopen Stats to retry the fan helper update." = "Снова откройте Stats, чтобы повторить попытку обновления помощника управления вентиляторами.";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "Возможно, вентиляторы всё ещё работают в ручном режиме. Всё равно удалить помощник для вентилятора?";
 "Could not uninstall fan helper" = "Не удалось удалить помощник для вентилятора";
 "1 sec" = "1 сек";

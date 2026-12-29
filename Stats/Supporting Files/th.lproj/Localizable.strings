@@ -90,6 +90,7 @@
 "Uninstall" = "ถอนการติดตั้ง"; // translategemma:4b
 "Uninstalling…" = "กำลังถอนการติดตั้ง…";
 "Could not confirm automatic fan control" = "ไม่สามารถยืนยันได้ว่าพัดลมอยู่ในโหมดควบคุมอัตโนมัติ";
+"Reopen Stats to retry the fan helper update." = "เปิด Stats อีกครั้งเพื่อลองอัปเดตตัวช่วยควบคุมพัดลมอีกครั้ง";
 "Fans may still be in manual mode. Remove the fan helper anyway?" = "พัดลมอาจยังอยู่ในโหมดควบคุมด้วยตนเอง ต้องการลบตัวช่วยพัดลมต่อไปหรือไม่";
 "Could not uninstall fan helper" = "ไม่สามารถถอนการติดตั้งตัวช่วยพัดลมได้";
 "1 sec" = "1 วินาที"; // translategemma:4b
