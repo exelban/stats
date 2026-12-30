@@ -253,6 +253,11 @@
 "Custom..." = "Khusus...";
 "Icon widget" = "Widget ikon";
 "Animate icon" = "Animasikan ikon";
+"Date widget" = "Tanggal";
+"Weekday" = "Hari";
+"Hidden" = "Tersembunyi";
+"Above" = "Di atas";
+"Below" = "Di bawah";
 
 // Module Kit
 "Open module settings" = "Buka pengaturan modul";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Hapus jam yang dipilih"; // translategemma:4b
 "Help with datetime format" = "Bantuan untuk format tanggal dan waktu"; // gemma4:31b
 "Sync with NTP server" = "Sinkronisasi dengan server NTP"; // gemma4:31b
+"Clock to show" = "Jam yang ditampilkan";
 "Previous month" = "Bulan sebelumnya"; // gemma4:31b
 "Next month" = "Bulan depan"; // gemma4:31b
 

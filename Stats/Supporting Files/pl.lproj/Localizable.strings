@@ -253,6 +253,11 @@
 "Custom..." = "Niestandardowy...";
 "Icon widget" = "Ikona";
 "Animate icon" = "Animuj ikonę";
+"Date widget" = "Data";
+"Weekday" = "Dzień tygodnia";
+"Hidden" = "Ukryty";
+"Above" = "Powyżej";
+"Below" = "Poniżej";
 
 // Module Kit
 "Open module settings" = "Otwórz ustawienia modułu";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Usuń wybrany zegar";
 "Help with datetime format" = "Pomoc z formatem daty i godziny";
 "Sync with NTP server" = "Synchronizacja z serwerem NTP";
+"Clock to show" = "Zegar do wyświetlenia";
 "Previous month" = "Poprzedni miesiąc";
 "Next month" = "Przyszły miesiąc";
 

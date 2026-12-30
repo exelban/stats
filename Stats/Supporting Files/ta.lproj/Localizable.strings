@@ -253,6 +253,11 @@
 "Custom..." = "தனிப்பயன்...";
 "Icon widget" = "சின்ன விட்ஜெட்";
 "Animate icon" = "சின்னத்தை அசைவூட்டு";
+"Date widget" = "தேதி";
+"Weekday" = "வார நாள்";
+"Hidden" = "மறைக்கப்பட்டது";
+"Above" = "மேலே";
+"Below" = "கீழே";
 
 // Module Kit
 "Open module settings" = "தொகுதி அமைப்புகளைத் திற";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "தேர்ந்தெடுத்த கடிகாரத்தை நீக்கு";
 "Help with datetime format" = "தேதி/நேர வடிவத்திற்கு உதவி";
 "Sync with NTP server" = "NTP சேவையகத்துடன் ஒத்திசை";
+"Clock to show" = "காட்ட வேண்டிய கடிகாரம்";
 "Previous month" = "முந்தைய மாதம்";
 "Next month" = "அடுத்த மாதம்";
 

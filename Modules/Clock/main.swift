@@ -58,8 +58,8 @@ public struct Clock_t: Codable {
         set { Store.shared.set(key: "clock_\(self.id)_popupState", value: newValue) }
     }
     
-    public func formatted() -> String {
-        Clock_t.formatter(format: self.format, tz: self.tz, calendarKey: self.calendar).string(from: self.value ?? Date())
+    public func formatted(_ format: String? = nil) -> String {
+        Clock_t.formatter(format: format ?? self.format, tz: self.tz, calendarKey: self.calendar).string(from: self.value ?? Date())
     }
     
     private static let formattersQueue = DispatchQueue(label: "eu.exelban.Stats.Clock.formatters")
@@ -174,6 +174,10 @@ public class Clock: Module {
         self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
             switch w.item {
             case let widget as StackWidget: widget.setValues(widgetList)
+            case let widget as DateWidget:
+                let clock = Clock.dateClock(from: clocks)
+                let weekday = clock.formatted("EEE").localizedUppercase.trimmingCharacters(in: .punctuationCharacters)
+                widget.setValue(day: clock.formatted("d"), weekday: weekday)
             default: break
             }
         }
@@ -185,6 +189,10 @@ extension Clock {
     static let localID: String = UUID().uuidString
     static var local: Clock_t {
         Clock_t(id: Clock.localID, name: localizedString("Local time"), format: "yyyy-MM-dd HH:mm:ss", tz: "local")
+    }
+    static func dateClock(from clocks: [Clock_t]) -> Clock_t {
+        let id = Store.shared.string(key: "\(ModuleType.clock.stringValue)_dateClock", defaultValue: "")
+        return clocks.first(where: { $0.id == id }) ?? clocks.first ?? Clock.local
     }
     static func calendar(from key: String) -> Calendar {
         if let calendar = NSCalendar(calendarIdentifier: NSCalendar.Identifier(key)) {

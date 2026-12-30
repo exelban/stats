@@ -35,11 +35,13 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
                     Store.shared.set(key: "\(self.title)_list", value: encoded)
                 }
             }
+            self.preferences.findRow("dateClock")?.replaceComponent(with: self.dateClockSelect())
         }
     }
     
     private var title: String
     
+    private let preferences = PreferencesSection()
     private let scrollView = NSScrollView()
     private let tableView = NSTableView()
     private var footerView: NSStackView? = nil
@@ -116,12 +118,11 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
         let separator = NSBox()
         separator.boxType = .separator
         
-        self.addArrangedSubview(PreferencesSection([
-            PreferencesRow(localizedString("Sync with NTP server"), component: self.switchView(
-                action: #selector(self.toggleNTPSync),
-                state: self.ntpSync
-            ))
-        ]))
+        self.preferences.add(PreferencesRow(localizedString("Sync with NTP server"), component: self.switchView(
+            action: #selector(self.toggleNTPSync),
+            state: self.ntpSync
+        )))
+        self.addArrangedSubview(self.preferences)
         
         self.addArrangedSubview(self.scrollView)
         self.addArrangedSubview(separator)
@@ -191,7 +192,23 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
     }
     
     func load(widgets: [Kit.widget_t]) {
+        self.preferences.delete("dateClock")
+        if widgets.contains(.date) {
+            self.preferences.add(PreferencesRow(localizedString("Clock to show"), id: "dateClock", component: self.dateClockSelect()))
+        }
         self.tableView.reloadData()
+    }
+    
+    private func dateClockSelect() -> NSPopUpButton {
+        let clocks = self.list.isEmpty ? [Clock.local] : self.list
+        let selected = Clock.dateClock(from: clocks)
+        let select = self.selectView(
+            action: #selector(self.toggleDateClock),
+            items: clocks.map { KeyValue_t(key: $0.id, value: $0.name) },
+            selected: selected.id
+        )
+        select.selectItem(at: select.indexOfItem(withRepresentedObject: selected.id))
+        return select
     }
     
     func numberOfRows(in tableView: NSTableView) -> Int {
@@ -304,6 +321,10 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
         let key = value.key
         let i = value.index
         self.list[i].calendar = key
+    }
+    @objc private func toggleDateClock(_ sender: NSPopUpButton) {
+        guard let key = sender.selectedItem?.representedObject as? String else { return }
+        Store.shared.set(key: "\(self.title)_dateClock", value: key)
     }
     @objc private func toggleClock(_ sender: NSButton) {
         guard let id = sender.identifier, let i = Int(id.rawValue) else { return }

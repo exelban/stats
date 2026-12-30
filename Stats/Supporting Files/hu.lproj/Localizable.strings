@@ -253,6 +253,11 @@
 "Custom..." = "Egyéni...";
 "Icon widget" = "Ikon-widget";
 "Animate icon" = "Ikon animálása";
+"Date widget" = "Dátum";
+"Weekday" = "Hét napja";
+"Hidden" = "Rejtett";
+"Above" = "Felül";
+"Below" = "Alul";
 
 // Module Kit
 "Open module settings" = "Modul beállításainak megnyitása";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Töröld a kiválasztott órát"; // gemma4:31b
 "Help with datetime format" = "Segítség a dátum- és időformátumhoz"; // gemma4:31b
 "Sync with NTP server" = "Szinkronizálás NTP szerverrel"; // gemma4:31b
+"Clock to show" = "Megjelenítendő óra";
 "Previous month" = "Elmúlt hónap"; // gemma4:31b
 "Next month" = "Következő hónap"; // gemma4:31b
 

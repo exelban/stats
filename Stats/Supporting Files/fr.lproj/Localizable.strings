@@ -253,6 +253,11 @@
 "Custom..." = "Personnalisé...";
 "Icon widget" = "Widget icône";
 "Animate icon" = "Animer l'icône";
+"Date widget" = "Date";
+"Weekday" = "Jour de la semaine";
+"Hidden" = "Masqué";
+"Above" = "Au-dessus";
+"Below" = "En dessous";
 
 // Module Kit
 "Open module settings" = "Ouvrir les paramètres du module";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Supprimer l'horloge sélectionnée"; // translategemma:4b
 "Help with datetime format" = "Aide sur le format de la date et de l'heure"; // gemma4:31b
 "Sync with NTP server" = "Synchronisation avec le serveur NTP"; // gemma4:31b
+"Clock to show" = "Horloge à afficher";
 "Previous month" = "Mois précédent"; // gemma4:31b
 "Next month" = "Mois prochain"; // gemma4:31b
 

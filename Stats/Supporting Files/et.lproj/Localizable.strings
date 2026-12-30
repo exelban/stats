@@ -253,6 +253,11 @@
 "Custom..." = "Kohandatud...";
 "Icon widget" = "Ikoonividin";
 "Animate icon" = "Animeeri ikooni";
+"Date widget" = "Kuupäev";
+"Weekday" = "Nädalapäev";
+"Hidden" = "Peidetud";
+"Above" = "Ülal";
+"Below" = "All";
 
 // Module Kit
 "Open module settings" = "Ava mooduli sätted";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Kustuta valitud kell";
 "Help with datetime format" = "Abi ajavormingu määramisel";
 "Sync with NTP server" = "Sünkroniseerimine NTP-serveriga";
+"Clock to show" = "Kell, mida näidata";
 "Previous month" = "Eelmine kuu"; // gemma4:31b
 "Next month" = "Järgmine kuu"; // gemma4:31b
 

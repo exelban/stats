@@ -253,6 +253,11 @@
 "Custom..." = "מותאם אישית...";
 "Icon widget" = "ווידג'ט סמל";
 "Animate icon" = "הנפשת הסמל";
+"Date widget" = "תאריך";
+"Weekday" = "יום בשבוע";
+"Hidden" = "מוסתר";
+"Above" = "מעל";
+"Below" = "מתחת";
 
 // Module Kit
 "Open module settings" = "פתח/י הגדרות מודל";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "מחק את השעון הנבחר"; // translategemma:4b
 "Help with datetime format" = "עזרה בפורמט תאריך ושעה"; // translategemma:4b
 "Sync with NTP server" = "סנכרון עם שרת NTP"; // translategemma:4b
+"Clock to show" = "שעון להצגה";
 "Previous month" = "החודש הקודם"; // gemma4:31b
 "Next month" = "החודש הבא"; // gemma4:31b
 

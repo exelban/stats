@@ -22,6 +22,7 @@ public enum widget_t: String {
     case battery = "battery"
     case batteryDetails = "battery_details"
     case stack = "sensors" // to replace
+    case date = "date"
     case memory = "memory"
     case label = "label"
     case tachometer = "tachometer"
@@ -57,6 +58,8 @@ public enum widget_t: String {
             return BatteryDetailsWidget(title: module, preview: preview)
         case .stack:
             return StackWidget(title: module, config: widgetConfig, preview: preview)
+        case .date:
+            return DateWidget(title: module, preview: preview)
         case .memory:
             return MemoryWidget(title: module, config: widgetConfig, preview: preview)
         case .label:
@@ -130,6 +133,7 @@ public enum widget_t: String {
         case .battery: return localizedString("Battery widget")
         case .batteryDetails: return localizedString("Battery details widget")
         case .stack: return localizedString("Stack widget")
+        case .date: return localizedString("Date widget")
         case .memory: return localizedString("Memory widget")
         case .label: return localizedString("Label widget")
         case .tachometer: return localizedString("Tachometer widget")

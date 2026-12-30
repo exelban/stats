@@ -253,6 +253,11 @@
 "Custom..." = "Персонализирано...";
 "Icon widget" = "Уиджет с икона";
 "Animate icon" = "Анимиране на иконата";
+"Date widget" = "Дата";
+"Weekday" = "Ден от седмицата";
+"Hidden" = "Скрит";
+"Above" = "Отгоре";
+"Below" = "Отдолу";
 
 // Module Kit
 "Open module settings" = "Отваряне на настройките на модула";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Изтрий избрания часовник"; // gemma4:31b
 "Help with datetime format" = "Помощ за формата на дата и час"; // gemma4:31b
 "Sync with NTP server" = "Синхронизиране с NTP сървър"; // translategemma:4b
+"Clock to show" = "Часовник за показване";
 "Previous month" = "Предишен месец"; // gemma4:31b
 "Next month" = "Следващият месец"; // gemma4:31b
 

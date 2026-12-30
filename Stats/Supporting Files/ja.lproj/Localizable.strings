@@ -253,6 +253,11 @@
 "Custom..." = "カスタム...";
 "Icon widget" = "アイコンウィジェット";
 "Animate icon" = "アイコンをアニメーション表示";
+"Date widget" = "日付";
+"Weekday" = "曜日";
+"Hidden" = "非表示";
+"Above" = "上";
+"Below" = "下";
 
 // Module Kit
 "Open module settings" = "このモジュールの設定を開く";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "選択した時計を削除する";
 "Help with datetime format" = "日時フォーマットのヘルプ"; // gemma4:31b
 "Sync with NTP server" = "NTPサーバーと同期"; // gemma4:31b
+"Clock to show" = "表示する時計";
 "Previous month" = "前月"; // gemma4:31b
 "Next month" = "来月"; // gemma4:31b
 

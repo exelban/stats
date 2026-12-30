@@ -253,6 +253,11 @@
 "Custom..." = "Mukautettu...";
 "Icon widget" = "Kuvakewidget";
 "Animate icon" = "Animoi kuvake";
+"Date widget" = "Päivämäärä";
+"Weekday" = "Viikonpäivä";
+"Hidden" = "Piilotettu";
+"Above" = "Yläpuolella";
+"Below" = "Alapuolella";
 
 // Module Kit
 "Open module settings" = "Avaa moduulin asetukset";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Poista valittu kello"; // gemma4:31b
 "Help with datetime format" = "Ohje päivämäärän ja kellonajan muotoiluun"; // gemma4:31b
 "Sync with NTP server" = "Synkronointi NTP-palvelimen kanssa"; // gemma4:31b
+"Clock to show" = "Näytettävä kello";
 "Previous month" = "Edellinen kuukausi"; // gemma4:31b
 "Next month" = "Seuraava kuukausi"; // gemma4:31b
 

@@ -253,6 +253,11 @@
 "Custom..." = "Пользовательский...";
 "Icon widget" = "Значок";
 "Animate icon" = "Анимировать значок";
+"Date widget" = "Дата";
+"Weekday" = "День недели";
+"Hidden" = "Скрыт";
+"Above" = "Сверху";
+"Below" = "Снизу";
 
 // Module Kit
 "Open module settings" = "Открыть настройки модуля";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Удалить выбранные часы";
 "Help with datetime format" = "Помощь с форматом даты и времени";
 "Sync with NTP server" = "Синхронизация с сервером NTP";
+"Clock to show" = "Активные часы";
 "Previous month" = "Предыдущий месяц"; // qwen3.8:27b
 "Next month" = "Следующий месяц"; // qwen3.8:27b
 

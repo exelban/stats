@@ -253,6 +253,11 @@
 "Custom..." = "Tilpasset...";
 "Icon widget" = "Ikonwidget";
 "Animate icon" = "Animer ikonet";
+"Date widget" = "Dato";
+"Weekday" = "Ukedag";
+"Hidden" = "Skjult";
+"Above" = "Over";
+"Below" = "Under";
 
 // Module Kit
 "Open module settings" = "Åpne modulinnstillinger";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Slett valgt klokke"; // translategemma:4b
 "Help with datetime format" = "Hjelp med dato- og tidsformat"; // gemma4:31b
 "Sync with NTP server" = "Synkronisering med NTP-server"; // gemma4:31b
+"Clock to show" = "Klokke som skal vises";
 "Previous month" = "Forrige måned"; // gemma4:31b
 "Next month" = "Neste måned"; // gemma4:31b
 

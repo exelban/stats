@@ -253,6 +253,11 @@
 "Custom..." = "سفارشی...";
 "Icon widget" = "ویجت آیکون";
 "Animate icon" = "متحرک‌سازی آیکون";
+"Date widget" = "تاریخ";
+"Weekday" = "روز هفته";
+"Hidden" = "پنهان";
+"Above" = "بالا";
+"Below" = "پایین";
 
 // Module Kit
 "Open module settings" = "باز کردن تنظیمات ماژول‌ها";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "حذف ساعت انتخاب‌شده"; // translategemma:4b
 "Help with datetime format" = "راهنمای فرمت تاریخ و زمان"; // gemma4:31b
 "Sync with NTP server" = "همگام‌سازی با سرور NTP"; // translategemma:4b
+"Clock to show" = "ساعت برای نمایش";
 "Previous month" = "ماه گذشته"; // gemma4:31b
 "Next month" = "ماه بعد"; // gemma4:31b
 

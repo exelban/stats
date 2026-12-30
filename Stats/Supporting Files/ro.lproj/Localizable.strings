@@ -253,6 +253,11 @@
 "Custom..." = "Personalizat...";
 "Icon widget" = "Widget de pictogramă";
 "Animate icon" = "Animează pictograma";
+"Date widget" = "Dată";
+"Weekday" = "Ziua săptămânii";
+"Hidden" = "Ascunsă";
+"Above" = "Deasupra";
+"Below" = "Dedesubt";
 
 // Module Kit
 "Open module settings" = "Deschide setările modulului";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Șterge ceasul selectat"; // translategemma:4b
 "Help with datetime format" = "Ajutor pentru formatul datei și orei"; // gemma4:31b
 "Sync with NTP server" = "Sincronizare cu serverul NTP"; // translategemma:4b
+"Clock to show" = "Ceas de afișat";
 "Previous month" = "Luna precedentă"; // gemma4:31b
 "Next month" = "Luna următoare"; // gemma4:31b
 

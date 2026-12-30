@@ -253,6 +253,11 @@
 "Custom..." = "Користувацький...";
 "Icon widget" = "Піктограма";
 "Animate icon" = "Анімувати піктограму";
+"Date widget" = "Дата";
+"Weekday" = "День тижня";
+"Hidden" = "Приховано";
+"Above" = "Зверху";
+"Below" = "Знизу";
 
 // Module Kit
 "Open module settings" = "Відкрити налаштування модуля";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Видалити вибраний годинник";
 "Help with datetime format" = "Довідка з форматом дати й часу";
 "Sync with NTP server" = "Синхронізація з сервером NTP";
+"Clock to show" = "Активний годинник";
 "Previous month" = "Попередній місяць"; // qwen3.8:27b
 "Next month" = "Наступний місяць"; // qwen3.8:27b
 

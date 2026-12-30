@@ -253,6 +253,11 @@
 "Custom..." = "Özel...";
 "Icon widget" = "Simge widget'ı";
 "Animate icon" = "Simge animasyonu";
+"Date widget" = "Tarih";
+"Weekday" = "Haftanın günü";
+"Hidden" = "Gizli";
+"Above" = "Üstte";
+"Below" = "Altta";
 
 // Module Kit
 "Open module settings" = "Modül ayarlarını aç";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Seçili saati sil";
 "Help with datetime format" = "Tarih ve saat biçimi hakkında yardım";
 "Sync with NTP server" = "NTP sunucusuyla eşzamanla"; // gemma4:31b
+"Clock to show" = "Gösterilecek saat";
 "Previous month" = "Önceki ay"; // gemma4:31b
 "Next month" = "Sonraki ay"; // gemma4:31b
 

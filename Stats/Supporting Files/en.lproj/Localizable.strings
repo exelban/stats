@@ -253,6 +253,11 @@
 "Custom..." = "Custom...";
 "Icon widget" = "Icon widget";
 "Animate icon" = "Animate icon";
+"Date widget" = "Date";
+"Weekday" = "Weekday";
+"Hidden" = "Hidden";
+"Above" = "Above";
+"Below" = "Below";
 
 // Module Kit
 "Open module settings" = "Open module settings";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Delete selected clock";
 "Help with datetime format" = "Help with datetime format";
 "Sync with NTP server" = "Sync with NTP server";
+"Clock to show" = "Clock to show";
 "Previous month" = "Previous month";
 "Next month" = "Next month";
 

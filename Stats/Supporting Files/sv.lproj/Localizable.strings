@@ -253,6 +253,11 @@
 "Custom..." = "Anpassad...";
 "Icon widget" = "Ikonwidget";
 "Animate icon" = "Animera ikonen";
+"Date widget" = "Datum";
+"Weekday" = "Veckodag";
+"Hidden" = "Dold";
+"Above" = "Ovanför";
+"Below" = "Nedanför";
 
 // Module Kit
 "Open module settings" = "Öppna modulinställningar";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Ta bort vald klocka"; // translategemma:4b
 "Help with datetime format" = "Hjälp med format för datum och tid"; // gemma4:31b
 "Sync with NTP server" = "Synkronisering med NTP-server"; // gemma4:31b
+"Clock to show" = "Klocka att visa";
 "Previous month" = "Föregående månad"; // gemma4:31b
 "Next month" = "Nästa månad"; // gemma4:31b
 

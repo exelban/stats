@@ -253,6 +253,11 @@
 "Custom..." = "Prilagođeno...";
 "Icon widget" = "Widget ikone";
 "Animate icon" = "Animiraj ikonu";
+"Date widget" = "Datum";
+"Weekday" = "Dan u tjednu";
+"Hidden" = "Skriven";
+"Above" = "Iznad";
+"Below" = "Ispod";
 
 // Module Kit
 "Open module settings" = "Otvori postavke modula";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Obriši odabrani sat"; // gemma4:31b
 "Help with datetime format" = "Pomoć s formatom datuma i vremena"; // gemma4:31b
 "Sync with NTP server" = "Sinkronizacija s NTP poslužiteljem"; // gemma4:31b
+"Clock to show" = "Sat za prikaz";
 "Previous month" = "Prethodni mjesec"; // gemma4:31b
 "Next month" = "Sljedeći mjesec"; // gemma4:31b
 

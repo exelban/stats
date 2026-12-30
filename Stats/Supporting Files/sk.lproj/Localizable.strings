@@ -253,6 +253,11 @@
 "Custom..." = "Vlastné...";
 "Icon widget" = "Widget ikony";
 "Animate icon" = "Animovať ikonu";
+"Date widget" = "Dátum";
+"Weekday" = "Deň v týždni";
+"Hidden" = "Skrytý";
+"Above" = "Hore";
+"Below" = "Dole";
 
 // Module Kit
 "Open module settings" = "Otvoriť nastavenia modulu";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Odstrániť vybraný časovač"; // translategemma:4b
 "Help with datetime format" = "Pomoc s formátovaním dátumu a času"; // translategemma:4b
 "Sync with NTP server" = "Synchronizácia s NTP serverom"; // translategemma:4b
+"Clock to show" = "Hodiny na zobrazenie";
 "Previous month" = "Predchádzajúci mesiac"; // qwen3.8:27b
 "Next month" = "Príšly mesiac"; // qwen3.8:27b
 

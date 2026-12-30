@@ -253,6 +253,11 @@
 "Custom..." = "कस्टम...";
 "Icon widget" = "आइकन विजेट";
 "Animate icon" = "आइकन का एनिमेशन दिखाएँ";
+"Date widget" = "तारीख";
+"Weekday" = "सप्ताह का दिन";
+"Hidden" = "छिपा हुआ";
+"Above" = "ऊपर";
+"Below" = "नीचे";
 
 // Module Kit
 "Open module settings" = "ओपन मॉड्यूल सेटिंग्स";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "चयनित घड़ी हटाएँ"; // gemma4:31b
 "Help with datetime format" = "दिनांक और समय प्रारूप के लिए सहायता"; // gemma4:31b
 "Sync with NTP server" = "NTP सर्वर के साथ सिंक्रनाइज़ेशन"; // gemma4:31b
+"Clock to show" = "दिखाने के लिए घड़ी";
 "Previous month" = "पिछला महीना"; // gemma4:31b
 "Next month" = "अगला महीना"; // gemma4:31b
 

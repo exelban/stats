@@ -253,6 +253,11 @@
 "Custom..." = "Свой...";
 "Icon widget" = "Значок";
 "Animate icon" = "Аніміраваць значок";
+"Date widget" = "Дата";
+"Weekday" = "Дзень тыдня";
+"Hidden" = "Схаваны";
+"Above" = "Зверху";
+"Below" = "Знізу";
 
 // Module Kit
 "Open module settings" = "Адкрыць налады модуля";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Выдаліць выбраны гадзіннік";
 "Help with datetime format" = "Даведка па фармаце даты і часу";
 "Sync with NTP server" = "Сінхранізаваць з серверам NTP";
+"Clock to show" = "Актыўны гадзіннік";
 "Previous month" = "Папярэдні месяц";
 "Next month" = "Наступны месяц";
 

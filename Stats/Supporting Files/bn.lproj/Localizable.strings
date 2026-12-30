@@ -253,6 +253,11 @@
 "Custom..." = "কাস্টম...";
 "Icon widget" = "আইকন উইজেট";
 "Animate icon" = "আইকনের অ্যানিমেশন দেখান";
+"Date widget" = "তারিখ";
+"Weekday" = "সপ্তাহের দিন";
+"Hidden" = "লুকানো";
+"Above" = "উপরে";
+"Below" = "নিচে";
 
 // Module Kit
 "Open module settings" = "মডিউল সেটিংস খুলুন";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "নির্বাচিত ঘড়ি মুছুন";
 "Help with datetime format" = "তারিখ ও সময়ের বিন্যাসে সাহায্য";
 "Sync with NTP server" = "NTP সার্ভারের সাথে সিঙ্ক্রোনাইজ করুন";
+"Clock to show" = "দেখানোর জন্য ঘড়ি";
 "Previous month" = "গত মাস"; // qwen3.8:27b
 "Next month" = "পরবর্তী মাস"; // qwen3.8:27b
 

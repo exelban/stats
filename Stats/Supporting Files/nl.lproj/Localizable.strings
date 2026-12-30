@@ -253,6 +253,11 @@
 "Custom..." = "Aangepast...";
 "Icon widget" = "Icoonwidget";
 "Animate icon" = "Icoon animeren";
+"Date widget" = "Datum";
+"Weekday" = "Weekdag";
+"Hidden" = "Verborgen";
+"Above" = "Boven";
+"Below" = "Onder";
 
 // Module Kit
 "Open module settings" = "Open module-instellingen";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Verwijder de geselecteerde klok"; // translategemma:4b
 "Help with datetime format" = "Hulp bij het formatteren van datums en tijden"; // translategemma:4b
 "Sync with NTP server" = "Synchroniseer met de NTP-server"; // translategemma:4b
+"Clock to show" = "Klok om weer te geven";
 "Previous month" = "Vorige maand"; // qwen3.8:27b
 "Next month" = "Volgende maand"; // qwen3.8:27b
 

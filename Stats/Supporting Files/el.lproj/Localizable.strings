@@ -253,6 +253,11 @@
 "Custom..." = "Προσαρμοσμένο...";
 "Icon widget" = "Widget εικονιδίου";
 "Animate icon" = "Κίνηση εικονιδίου";
+"Date widget" = "Ημερομηνία";
+"Weekday" = "Ημέρα της εβδομάδας";
+"Hidden" = "Κρυφή";
+"Above" = "Πάνω";
+"Below" = "Κάτω";
 
 // Module Kit
 "Open module settings" = "Άνοιγμα ρυθμίσεων ενότητας";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Διαγραφή επιλεγμένου ρολογιού"; // gemma4:31b
 "Help with datetime format" = "Βοήθεια για τη μορφή ημερομηνίας και ώρας"; // gemma4:31b
 "Sync with NTP server" = "Συγχρονισμός με διακομιστή NTP"; // gemma4:31b
+"Clock to show" = "Ρολόι προς εμφάνιση";
 "Previous month" = "Προηγούμενος μήνας"; // gemma4:31b
 "Next month" = "Επόμενος μήνας"; // gemma4:31b
 

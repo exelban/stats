@@ -253,6 +253,11 @@
 "Custom..." = "Tùy chỉnh...";
 "Icon widget" = "Widget biểu tượng";
 "Animate icon" = "Tạo hiệu ứng động cho biểu tượng";
+"Date widget" = "Ngày";
+"Weekday" = "Thứ";
+"Hidden" = "Ẩn";
+"Above" = "Bên trên";
+"Below" = "Bên dưới";
 
 // Module Kit
 "Open module settings" = "Mở cài đặt module";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Xóa đồng hồ đã chọn";
 "Help with datetime format" = "Trợ giúp về định dạng ngày giờ";
 "Sync with NTP server" = "Đồng bộ hóa với máy chủ NTP"; // gemma4:31b
+"Clock to show" = "Đồng hồ hiển thị";
 "Previous month" = "Tháng trước"; // gemma4:31b
 "Next month" = "Tháng sau"; // gemma4:31b
 

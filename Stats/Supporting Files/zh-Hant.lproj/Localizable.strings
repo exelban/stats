@@ -253,6 +253,11 @@
 "Custom..." = "自訂...";
 "Icon widget" = "圖示";
 "Animate icon" = "圖示動畫";
+"Date widget" = "日期";
+"Weekday" = "星期";
+"Hidden" = "隱藏";
+"Above" = "上方";
+"Below" = "下方";
 
 // Module Kit
 "Open module settings" = "打開模組設定";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "刪除所選時鐘";
 "Help with datetime format" = "時間日期格式說明";
 "Sync with NTP server" = "與 NTP 伺服器同步"; // translategemma:4b
+"Clock to show" = "要顯示的時鐘";
 "Previous month" = "上個月"; // gemma4:31b
 "Next month" = "下個月"; // gemma4:31b
 

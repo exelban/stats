@@ -253,6 +253,11 @@
 "Custom..." = "Personalitzat...";
 "Icon widget" = "Widget d'icona";
 "Animate icon" = "Anima la icona";
+"Date widget" = "Data";
+"Weekday" = "Dia de la setmana";
+"Hidden" = "Ocult";
+"Above" = "A sobre";
+"Below" = "A sota";
 
 // Module Kit
 "Open module settings" = "Obre la configuració del mòdul";
@@ -530,6 +535,7 @@
 "Delete selected clock" = "Eliminar el rellotge seleccionat"; // gemma4:31b
 "Help with datetime format" = "Ajuda amb el format de data i hora"; // translategemma:4b
 "Sync with NTP server" = "Sincronització amb el servidor NTP"; // gemma4:31b
+"Clock to show" = "Rellotge a mostrar";
 "Previous month" = "Mes anterior"; // gemma4:31b
 "Next month" = "El proper mes"; // gemma4:31b
 
