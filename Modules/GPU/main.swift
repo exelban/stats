@@ -59,7 +59,8 @@ public struct GPU_Info: Codable {
         if self.id.isEmpty {
             id = "0"
         }
-        return "\(id),1,\(self.utilization ?? 0),\(self.renderUtilization ?? 0),\(self.tilerUtilization ?? 0),,"
+        let memory = self.memory.flatMap { UInt64(exactly: $0) }.map(String.init) ?? ""
+        return "\(id),1,\(self.utilization ?? 0),\(self.renderUtilization ?? 0),\(self.tilerUtilization ?? 0),,\(memory)"
     }
 }
 
