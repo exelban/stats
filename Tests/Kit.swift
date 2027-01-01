@@ -10,6 +10,7 @@
 //
 
 import XCTest
+import Cocoa
 import Kit
 
 class KitTests: XCTestCase {
@@ -88,6 +89,22 @@ class KitTests: XCTestCase {
     func testProcessList_timeout() throws {
         let arguments = ["-c", "printf partial && exec /bin/sleep 5"]
         XCTAssertNil(processList(path: "/bin/sh", arguments: arguments, timeout: 1))
+    }
+    
+    @MainActor
+    func testStepperInput_usesTypedValue() throws {
+        var values: [Int] = []
+        let input = StepperInput(50, callback: { values.append($0) })
+        let field = try XCTUnwrap(input.arrangedSubviews.first as? NSTextField)
+        let stepper = try XCTUnwrap(input.arrangedSubviews.compactMap { $0 as? NSStepper }.first)
+        
+        field.stringValue = "80"
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
+        stepper.doubleValue += stepper.increment
+        stepper.sendAction(stepper.action, to: stepper.target)
+        
+        XCTAssertEqual(field.stringValue, "81")
+        XCTAssertEqual(values, [80, 81])
     }
     
     func testTextWidgetParseText_overlappingVariables() throws {

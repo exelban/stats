@@ -1935,6 +1935,7 @@ public class StepperInput: NSStackView, NSTextFieldDelegate, PreferencesSwitchWi
             }
         }
         
+        self.stepperView.doubleValue = Double(v)/100
         self.callback(v)
     }
     
