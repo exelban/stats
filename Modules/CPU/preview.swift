@@ -318,7 +318,7 @@ internal class Preview: PreviewWrapper {
         view.distribution = .gravityAreas
         view.spacing = 2
         
-        self.coresFreqField = previewRow(view, title: "\(localizedString("All cores")):", value: "")
+        self.coresFreqField = previewRow(view, title: "\(localizedString("All cores")):", value: "n/a")
         
         if isARM {
             if SystemKit.shared.device.info.cpu?.eCores != nil {
@@ -455,9 +455,8 @@ internal class Preview: PreviewWrapper {
     
     private func renderFrequency(_ value: CPU_Frequency) {
         if (self.window?.isVisible ?? false) || !self.initializedFrequency {
-            if let v = value.value {
-                self.coresFreqField?.stringValue = "\(Int(v)) MHz"
-            }
+            self.coresFreqField?.stringValue = value.value.map { "\(Int($0)) MHz" } ?? "n/a"
+            self.coresFreqField?.superview?.toolTip = value.toolTip
             if let v = value.eCore {
                 self.eCoresFreqField?.stringValue = "\(Int(v)) MHz"
             }

@@ -473,6 +473,7 @@ internal class Popup: PopupWrapper {
         }
         
         guard let section = self.frequencySection else { return }
+        self.coresFreqField?.superview?.toolTip = value?.toolTip
         let readings = [
             (self.coresFreqField, value?.value),
             (self.eCoresFreqField, value?.eCore),

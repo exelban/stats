@@ -287,67 +287,85 @@ public class TemperatureReader: Reader<Double> {
 
 // inspired by https://github.com/shank03/StatsBar/blob/e175aa71c914ce882ce2e90163f3eb18262a8e25/StatsBar/Service/IOReport.swift
 public class FrequencyReader: Reader<CPU_Frequency> {
+    #if arch(x86_64)
+    private let tscFrequency = Double(sysctlByName("machdep.tsc.frequency")) / 1_000_000
+    #else
     private var eCoreFreqs: [Int32] = []
     private var pCoreFreqs: [Int32] = []
     private var sCoreFreqs: [Int32] = []
     private var eCoreCount: Double = 0
     private var pCoreCount: Double = 0
     private var sCoreCount: Double = 0
+    #endif
     
     private var channels: CFMutableDictionary? = nil
     private var subscription: IOReportSubscriptionRef? = nil
     private var prev: (samples: CFDictionary, time: TimeInterval)? = nil
     
-    private let measurementCount: Int = 4
-    private let isReadingQueue = DispatchQueue(label: "com.example.isReadingQueue")
-    
-    private var _isReading: Bool = false
-    private var isReading: Bool {
-        get { self.isReadingQueue.sync { self._isReading } }
-        set { self.isReadingQueue.sync { self._isReading = newValue } }
-    }
+    private let readLock = DispatchSemaphore(value: 1)
     
     private struct IOSample {
         let group: String
-        let subGroup: String
         let channel: String
-        let unit: String
         let delta: CFDictionary
     }
     
     public override func setup() {
         self.popup = true
         self.preview = true
+        
+        #if arch(x86_64)
+        guard self.tscFrequency > 0 else { return }
+        self.channels = self.getChannels("pmtelemetry_cpu")
+        #else
         self.eCoreFreqs = SystemKit.shared.device.info.cpu?.eCoreFrequencies ?? []
         self.pCoreFreqs = SystemKit.shared.device.info.cpu?.pCoreFrequencies ?? []
         self.sCoreFreqs = SystemKit.shared.device.info.cpu?.sCoreFrequencies ?? []
         self.eCoreCount = Double(SystemKit.shared.device.info.cpu?.eCores ?? 0)
         self.pCoreCount = Double(SystemKit.shared.device.info.cpu?.pCores ?? 0)
         self.sCoreCount = Double(SystemKit.shared.device.info.cpu?.sCores ?? 0)
-        self.channels = self.getChannels()
+        guard !self.eCoreFreqs.isEmpty || !self.pCoreFreqs.isEmpty || !self.sCoreFreqs.isEmpty else { return }
+        self.channels = self.getChannels("CPU Stats", ["CPU Complex Performance States", "CPU Core Performance States"])
+        #endif
+        
+        guard let channels = self.channels else { return }
         var dict: Unmanaged<CFMutableDictionary>?
-        self.subscription = IOReportCreateSubscription(nil, self.channels, &dict, 0, nil)
+        self.subscription = IOReportCreateSubscription(nil, channels, &dict, 0, nil)
         dict?.release()
     }
     
     public override func read() {
-        guard !self.isReading, !self.eCoreFreqs.isEmpty || !self.pCoreFreqs.isEmpty || !self.sCoreFreqs.isEmpty, self.channels != nil, self.subscription != nil else { return }
-        self.isReading = true
-        let minECoreFreq = Double(self.eCoreFreqs.min() ?? 0)
-        let minPCoreFreq = Double(self.pCoreFreqs.min() ?? 0)
-        let minSCoreFreq = Double(self.sCoreFreqs.min() ?? 0)
+        guard self.subscription != nil else {
+            if self.value?.value != nil {
+                self.callback(CPU_Frequency())
+            }
+            return
+        }
+        guard self.readLock.wait(timeout: .now()) == .success else { return }
         
         Task {
+            defer { self.readLock.signal() }
+            if let prev = self.prev, Date().timeIntervalSince1970 - prev.time > (self.interval ?? 1) * 3 {
+                self.prev = nil
+            }
+            
+            #if arch(x86_64)
+            let samples = await self.getSamples(milliseconds: 500)
+            self.callback(self.intelFrequency(samples))
+            #else
+            let minECoreFreq = Double(self.eCoreFreqs.min() ?? 0)
+            let minPCoreFreq = Double(self.pCoreFreqs.min() ?? 0)
+            let minSCoreFreq = Double(self.sCoreFreqs.min() ?? 0)
             var eCores: [Double] = []
             var sCores: [Double] = []
             var pCores: [Double] = []
             
-            for (samples, _) in await self.getSamples() {
+            for _ in 0..<4 {
                 var eCore: [Double] = []
                 var pCore: [Double] = []
                 var sCore: [Double] = []
                 
-                for sample in samples {
+                for sample in await self.getSamples(milliseconds: 125) {
                     guard sample.group == "CPU Stats" else { continue }
                     if sample.channel.contains("ECPU"), let frequency = self.calculateFrequencies(dict: sample.delta, freqs: self.eCoreFreqs) {
                         eCore.append(frequency)
@@ -395,10 +413,38 @@ public class FrequencyReader: Reader<CPU_Frequency> {
             let value: Double? = activeCores > 0 ? totalFreq / activeCores : nil
             
             self.callback(CPU_Frequency(value: value, eCore: eFreq, pCore: pFreq, sCore: sFreq))
-            self.isReading = false
+            #endif
         }
     }
     
+    #if arch(x86_64)
+    private func intelFrequency(_ samples: [IOSample]) -> CPU_Frequency {
+        var counters: [Int: (aperf: Double, mperf: Double)] = [:]
+        for sample in samples where sample.group == "pmtelemetry_cpu" {
+            let parts = sample.channel.split(separator: " ")
+            guard parts.count == 2, let id = Int(parts[1]), id >= 0 else { continue }
+            switch parts[0] {
+            case "MSR_IA32_ACNT": counters[id, default: (0, 0)].aperf = Double(IOReportSimpleGetIntegerValue(sample.delta, 0))
+            case "MSR_IA32_MCNT": counters[id, default: (0, 0)].mperf = Double(IOReportSimpleGetIntegerValue(sample.delta, 0))
+            default: break
+            }
+        }
+        
+        var perCore: [Int: Double] = [:]
+        var aperf: Double = 0
+        var mperf: Double = 0
+        for (id, value) in counters where value.aperf > 0 && value.mperf > 0 {
+            let frequency = self.tscFrequency * value.aperf / value.mperf
+            guard frequency < Double(Int.max) else { continue }
+            perCore[id] = frequency
+            aperf += value.aperf
+            mperf += value.mperf
+        }
+        
+        guard mperf > 0 else { return CPU_Frequency() }
+        return CPU_Frequency(value: self.tscFrequency * aperf / mperf, perCore: perCore)
+    }
+    #else
     private func calculateFrequencies(dict: CFDictionary, freqs: [Int32]) -> Double? {
         guard !freqs.isEmpty else { return nil }
         let items = self.getResidencies(dict: dict)
@@ -429,62 +475,35 @@ public class FrequencyReader: Reader<CPU_Frequency> {
         
         return res
     }
+    #endif
     
-    private func getChannels() -> CFMutableDictionary? {
-        let channelNames = [
-            ("CPU Stats", "CPU Complex Performance States"),
-            ("CPU Stats", "CPU Core Performance States")
-        ]
-        
-        var channels: [CFDictionary] = []
-        for (gname, sname) in channelNames {
-            let channel = IOReportCopyChannelsInGroup(gname as CFString?, sname as CFString?, 0, 0, 0)
-            guard let channel = channel?.takeRetainedValue() else { continue }
-            channels.append(channel)
+    private func getChannels(_ group: String, _ subGroups: [String?] = [nil]) -> CFMutableDictionary? {
+        var channels: CFMutableDictionary? = nil
+        for subGroup in subGroups {
+            guard let channel = IOReportCopyChannelsInGroup(group as CFString, subGroup as CFString?, 0, 0, 0)?.takeRetainedValue() else { continue }
+            if channels == nil {
+                channels = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, channel)
+            } else {
+                IOReportMergeChannels(channels, channel, nil)
+            }
         }
         
-        guard let chan = channels.first else { return nil }
-        for i in 1..<channels.count {
-            IOReportMergeChannels(chan, channels[i], nil)
-        }
-        
-        let size = CFDictionaryGetCount(chan)
-        guard let channel = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, size, chan),
-              let chan = channel as? [String: Any], chan["IOReportChannels"] != nil else {
-            return nil
-        }
-        
-        return channel
+        guard let channels, let list = (channels as NSDictionary)["IOReportChannels"] as? [NSDictionary], !list.isEmpty else { return nil }
+        return channels
     }
     
-    private func getSamples() async -> [([IOSample], TimeInterval)] {
-        let duration = 500
-        let step = UInt64(duration / self.measurementCount)
-        var samples = [([IOSample], TimeInterval)]()
-        guard let initialSample = self.getSample() else { return samples }
-        var prev = self.prev ?? initialSample
+    private func getSamples(milliseconds: UInt64) async -> [IOSample] {
+        guard let prev = self.prev ?? self.getSample() else { return [] }
         
-        for _ in 0..<self.measurementCount {
-            let milliseconds = UInt64(step) * 1_000_000
-            do {
-                try await Task.sleep(nanoseconds: milliseconds)
-            } catch {
-                if Task.isCancelled { return [] }
-                continue
-            }
-            
-            guard let next = self.getSample() else { continue }
-            
-            if let diffCF = IOReportCreateSamplesDelta(prev.samples, next.samples, nil) {
-                let diff = diffCF.takeRetainedValue()
-                let elapsed = next.time - prev.time
-                samples.append((self.collectIOSamples(data: diff), max(elapsed, TimeInterval(1))))
-            }
-            prev = next
+        do {
+            try await Task.sleep(nanoseconds: milliseconds * 1_000_000)
+        } catch {
+            return []
         }
         
-        self.prev = prev
-        return samples
+        self.prev = self.getSample()
+        guard let next = self.prev, let delta = IOReportCreateSamplesDelta(prev.samples, next.samples, nil)?.takeRetainedValue() else { return [] }
+        return self.collectIOSamples(data: delta)
     }
     
     private func getSample() -> (samples: CFDictionary, time: TimeInterval)? {
@@ -495,28 +514,12 @@ public class FrequencyReader: Reader<CPU_Frequency> {
     }
     
     private func collectIOSamples(data: CFDictionary) -> [IOSample] {
-        guard let dict = data as? [String: Any],
-              let channelsList = dict["IOReportChannels"] as? NSArray else {
-            return []
+        guard let channels = (data as NSDictionary)["IOReportChannels"] as? [NSDictionary] else { return [] }
+        return channels.compactMap { item in
+            guard let group = IOReportChannelGetGroup(item)?.takeUnretainedValue() as? String,
+                  let channel = IOReportChannelGetChannelName(item)?.takeUnretainedValue() as? String else { return nil }
+            return IOSample(group: group, channel: channel, delta: item)
         }
-        let items = channelsList as CFArray
-        let itemSize = CFArrayGetCount(items)
-        
-        var samples = [IOSample]()
-        
-        for index in 0..<itemSize {
-            let dict = CFArrayGetValueAtIndex(items, index)
-            let item = unsafeBitCast(dict, to: CFDictionary.self)
-            
-            let group = IOReportChannelGetGroup(item)?.takeUnretainedValue() ?? ("" as CFString)
-            let subGroup = IOReportChannelGetSubGroup(item)?.takeUnretainedValue() ?? ("" as CFString)
-            let channel = IOReportChannelGetChannelName(item)?.takeUnretainedValue() ?? ("" as CFString)
-            let unit = IOReportChannelGetUnitLabel(item)?.takeUnretainedValue() ?? ("" as CFString)
-            
-            samples.append(IOSample(group: group as String, subGroup: subGroup as String, channel: channel as String, unit: unit as String, delta: item))
-        }
-        
-        return samples
     }
 }
 

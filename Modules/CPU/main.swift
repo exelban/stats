@@ -39,6 +39,13 @@ public struct CPU_Frequency: Codable {
     var eCore: Double? = nil
     var pCore: Double? = nil
     var sCore: Double? = nil
+    var perCore: [Int: Double]? = nil
+    
+    var toolTip: String? {
+        self.perCore?.sorted { $0.key < $1.key }.map { id, frequency in
+            "\(localizedString("Core")) \(id): \(Int(frequency)) MHz"
+        }.joined(separator: "\n")
+    }
 }
 
 public struct CPU_Limit: Codable {
@@ -158,15 +165,14 @@ public class CPU: Module {
         self.temperatureReader = TemperatureReader(.CPU, popup: true) { [weak self] value in
             self?.popupView.temperatureCallback(value)
         }
+        self.frequencyReader = FrequencyReader(.CPU) { [weak self] value in
+            self?.popupView.frequencyCallback(value)
+            self?.previewView.frequencyCallback(value)
+        }
         
         #if arch(x86_64)
         self.limitReader = LimitReader(.CPU, popup: true) { [weak self] value in
             self?.popupView.limitCallback(value)
-        }
-        #else
-        self.frequencyReader = FrequencyReader(.CPU) { [weak self] value in
-            self?.popupView.frequencyCallback(value)
-            self?.previewView.frequencyCallback(value)
         }
         #endif
         
