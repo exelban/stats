@@ -1088,12 +1088,17 @@ public class SMCHelper {
         }
     }
     
-    public func setFanMode(_ id: Int, mode: Int) {
-        guard !self.migrating, let helper = self.helper(nil) else { return }
+    public func setFanMode(_ id: Int, mode: Int, completion: ((Bool) -> Void)? = nil) {
+        guard !self.migrating else {
+            completion?(false)
+            return
+        }
+        guard let helper = self.helper(completion) else { return }
         helper.setFanMode(id: id, mode: mode) { result in
             if let result, !result.isEmpty {
                 NSLog("set fan mode: \(result)")
             }
+            completion?(result != nil)
         }
     }
     

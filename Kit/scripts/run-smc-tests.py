@@ -54,6 +54,7 @@ def helper_source():
     operations = operations.replace("#if arch(arm64)", "#if TEST_ARM64").replace("SMC.shared", "self.smc")
     client = (ROOT / "Kit/helpers.swift").read_text()
     methods = "\n".join(swift_block(client, declaration) for declaration in (
+        "public func setFanMode(",
         "private func reinstall(from",
         "private func prepareForMigration(",
         "private func cleanupLegacyInstall()",
@@ -71,11 +72,13 @@ def helper_source():
     methods = methods.replace("NotificationCenter.default", "FakeHelperNotifications.default")
     popup = (ROOT / "Modules/Sensors/popup.swift").read_text()
     listeners = "\n".join(swift_block(popup, declaration) for declaration in (
+        "private func setFanMode(", "private func updateMode(", "private func showFanMode(",
         "@objc private func sleepListener()", "@objc private func wakeListener()",
     ))
-    listeners = listeners.replace("@objc private func", "func").replace("SMCHelper.shared", "self.helper")
+    listeners = listeners.replace("@objc ", "").replace("private func", "func").replace("SMCHelper.shared", "self.helper")
     listeners = listeners.replace("DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: task)", "self.pending = task")
     return ("import Foundation\n" + state + "\n" +
+            swift_block(popup, "private enum FanPreset {").replace("private enum", "enum") + "\n" +
             "extension FanSleepFixture {\n" + listeners + "\n}\n" +
             "extension HelperServerFixture {\n" + operations + "\n}\n" +
             swift_block(client, "public enum SMCHelperInstallState {") + "\n" +

@@ -426,6 +426,17 @@ final class SMCTests: XCTestCase {
         XCTAssertFalse(FanMode.forced.isAutomatic)
         XCTAssertNil(FanMode(rawValue: 2))
     }
+    func testFanModeReadsExternalChanges() {
+        self.fan()
+        let key = self.smc.fanModeKey(0)
+        for (value, mode): (UInt8, FanMode?) in [(1, .forced), (0, .automatic), (1, .forced), (3, .automatic), (2, nil)] {
+            self.fake.put(key, [value])
+            XCTAssertEqual(self.smc.getFanMode(0), mode)
+        }
+        self.fake.transportErrors.insert("5:\(key)")
+        XCTAssertNil(self.smc.getFanMode(0))
+        XCTAssertTrue(self.fake.writes.isEmpty)
+    }
     
     #if TEST_ARM64
     func testARMLowercaseModeProbeIsCached() {
@@ -582,7 +593,9 @@ final class SMCTests: XCTestCase {
         self.fake.put("FNum", [2])
         self.fake.put("F0md", [0])
         self.fake.put("F1md", [1])
+        XCTAssertEqual(self.smc.getFanMode(1), .forced)
         XCTAssertTrue(self.smc.resetFanControl())
+        XCTAssertEqual(self.smc.getFanMode(1), .automatic)
         XCTAssertEqual(self.fake.writes, ["F1md"])
     }
     #else
@@ -642,6 +655,15 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.smc.fanModeKey(9), "F9Md")
         XCTAssertTrue(self.fake.calls.isEmpty)
     }
+    func testIntelFanModeUsesMaskForMissingModeKeys() {
+        self.fake.put("FS! ", "ui16", [0, 5])
+        XCTAssertEqual(self.smc.getFanMode(0), .forced)
+        XCTAssertEqual(self.smc.getFanMode(1), .automatic)
+        XCTAssertEqual(self.smc.getFanMode(2), .forced)
+        self.fake.put("FS! ", "ui16", [0, 0])
+        XCTAssertEqual(self.smc.getFanMode(2), .automatic)
+        XCTAssertTrue(self.fake.writes.isEmpty)
+    }
     #endif
 }
 
@@ -656,11 +678,23 @@ final class FanSleepFixture {
     }
     final class Helper {
         var modes: [Int] = []
+        var replies: [(Bool) -> Void] = []
         func isActive() -> Bool { true }
-        func setFanMode(_ id: Int, mode: Int) { self.modes.append(mode) }
+        func setFanMode(_ id: Int, mode: Int, completion: @escaping (Bool) -> Void) {
+            self.modes.append(mode)
+            self.replies.append(completion)
+        }
     }
     let helper = Helper()
     var fan = Fan()
+    var preset: FanPreset?
+    var modeChange: UUID?
+    var modeRead: UUID?
+    var controlState = true
+    var helperInstalled = true
+    var displayedMode: FanMode?
+    var sliderVisible = false
+    var refreshes = 0
     var speedState = false
     var speeds: [Int] = []
     weak var modeButtons: FanSleepFixture?
@@ -668,10 +702,14 @@ final class FanSleepFixture {
     var debouncer: DispatchWorkItem?
     var pending: DispatchWorkItem?
     func setSpeed(value: Int) { self.speeds.append(value) }
+    func refreshMode() { self.refreshes += 1 }
+    func showMode(_ mode: FanMode) { self.displayedMode = mode }
+    func toggleControlView(_ state: Bool, restoreSpeed: Bool) {
+        self.sliderVisible = state
+        XCTAssertFalse(restoreSpeed)
+    }
     func setMode(_ mode: FanMode) {
-        self.fan.mode = mode
-        self.fan.customMode = mode
-        self.helper.setFanMode(self.fan.id, mode: mode.rawValue)
+        self.setFanMode(mode)
         if !mode.isAutomatic, self.speedState, let speed = self.fan.customSpeed { self.setSpeed(value: speed) }
     }
 }
@@ -1141,6 +1179,73 @@ extension SMCTests {
         XCTAssertFalse(self.smc.fansAreAutomatic())
     }
     #endif
+    func testFanPresetSurvivesForcedReadingsUntilManualIsSelected() {
+        for preset in [FanPreset.turbo, .off] {
+            let view = FanSleepFixture()
+            view.setFanMode(.forced, preset: preset)
+            view.updateMode(.forced)
+            XCTAssertEqual(view.preset, preset)
+            view.setFanMode(.forced)
+            XCTAssertNil(view.preset)
+            XCTAssertTrue(view.helper.modes.isEmpty)
+        }
+    }
+    func testExternalFanModeChangesDoNotApplySavedSpeed() {
+        let view = FanSleepFixture()
+        view.modeButtons = view
+        view.speedState = true
+        view.setFanMode(.forced, preset: .turbo)
+        view.debouncer = DispatchWorkItem { XCTFail("stale speed request") }
+        view.updateMode(.automatic)
+        XCTAssertTrue(view.debouncer?.isCancelled == true)
+        XCTAssertNil(view.preset)
+        XCTAssertEqual(view.fan.customMode, .automatic)
+        XCTAssertEqual(view.displayedMode, .automatic)
+        XCTAssertFalse(view.sliderVisible)
+        view.updateMode(.forced)
+        XCTAssertEqual(view.displayedMode, .forced)
+        XCTAssertTrue(view.sliderVisible)
+        XCTAssertEqual(view.fan.customMode, .automatic)
+        XCTAssertTrue(view.helper.modes.isEmpty)
+        XCTAssertTrue(view.speeds.isEmpty)
+    }
+    func testPendingFanModeIgnoresOldReadingsAndReplies() {
+        let view = FanSleepFixture()
+        view.modeRead = UUID()
+        view.setFanMode(.automatic)
+        XCTAssertNil(view.modeRead)
+        view.setFanMode(.forced, preset: .turbo)
+        view.helper.replies[0](true)
+        self.drainHelperCallbacks()
+        view.updateMode(.automatic)
+        XCTAssertEqual(view.fan.mode, .forced)
+        XCTAssertEqual(view.preset, .turbo)
+        view.helper.replies[1](true)
+        self.drainHelperCallbacks()
+        view.updateMode(.automatic)
+        XCTAssertEqual(view.fan.mode, .automatic)
+        XCTAssertNil(view.preset)
+        XCTAssertEqual(view.helper.modes, [0, 1])
+    }
+    func testFailedFanModeChangeAllowsRefresh() {
+        let view = FanSleepFixture()
+        view.setFanMode(.automatic)
+        view.helper.replies[0](false)
+        self.drainHelperCallbacks()
+        XCTAssertNil(view.modeChange)
+        XCTAssertEqual(view.refreshes, 1)
+    }
+    func testFanModeCompletionReportsHelperFailures() {
+        let client = TestSMCHelper()
+        var replies: [Bool] = []
+        client.setFanMode(0, mode: 1) { replies.append($0) }
+        self.helperEnv.requests[0].reply(nil)
+        client.setFanMode(0, mode: 1) { replies.append($0) }
+        self.helperEnv.requests[1].fail(self.helperEnv.error)
+        client.migrating = true
+        client.setFanMode(0, mode: 1) { replies.append($0) }
+        XCTAssertEqual(replies, [false, false, false])
+    }
     func testWakeWithoutSavingKeepsAutomaticMode() {
         let view = FanSleepFixture()
         view.sleepListener()

@@ -377,6 +377,22 @@ public class SMC {
         #endif
     }
     
+    public func getFanMode(_ id: Int) -> FanMode? {
+        guard (0...9).contains(id) else { return nil }
+        var value = SMCVal_t(self.fanModeKey(id))
+        let result = self.read(&value)
+        
+        #if !arch(arm64)
+        if result == kIOReturnNotFound {
+            guard let mask = self.getValue("FS! "), let bits = UInt16(exactly: mask) else { return nil }
+            return bits & (1 << id) == 0 ? .automatic : .forced
+        }
+        #endif
+        
+        guard result == kIOReturnSuccess, value.dataSize == 1, let mode = FanMode(rawValue: Int(value.bytes[0])) else { return nil }
+        return mode.isAutomatic ? .automatic : mode
+    }
+    
     func fansAreAutomatic() -> Bool {
         var count = SMCVal_t("FNum")
         guard self.read(&count) == kIOReturnSuccess, count.dataSize == 1, count.bytes[0] <= 10 else { return false }

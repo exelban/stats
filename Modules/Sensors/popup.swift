@@ -101,7 +101,7 @@ internal class Popup: PopupWrapper {
         self.fanViews = self.fanViews.filter { keys.contains($0.key) }
         fans.compactMap { $0 as? Fan }.filter { !$0.isComputed }.forEach { fan in
             if let view = self.fanViews[fan.key] {
-                if !reload { view.fan = fan }
+                if !reload { view.fan.value = fan.value }
             } else {
                 self.fanViews[fan.key] = FanView(fan, width: Constants.Popup.width) {}
             }
@@ -535,10 +535,17 @@ private class FanSpeedView: NSStackView {
     }
 }
 
+private enum FanPreset {
+    case off, turbo
+}
+
 internal class FanView: NSStackView {
     public var sizeCallback: (() -> Void)
     
     internal var fan: Fan
+    private var preset: FanPreset? = nil
+    private var modeChange: UUID? = nil
+    private var modeRead: UUID? = nil
     private var ready: Bool = false
     
     private var helperView: NSView? = nil
@@ -559,7 +566,7 @@ internal class FanView: NSStackView {
     private var syncState: Bool { Store.shared.bool(key: "Sensors_fansSync", defaultValue: false) }
     private var speed: Double {
         get {
-            if let v = self.fan.customSpeed, self.speedState {
+            if self.speedState, self.fan.customMode == .forced, let v = self.fan.customSpeed {
                 return Double(v)
             }
             return self.fan.value
@@ -602,9 +609,7 @@ internal class FanView: NSStackView {
         NotificationCenter.default.addObserver(self, selector: #selector(self.recheckHelperState), name: NSApplication.didBecomeActiveNotification, object: nil)
         
         if let fanMode = self.fan.customMode, self.speedState && fanMode != FanMode.automatic {
-            SMCHelper.shared.setFanMode(fan.id, mode: fanMode.rawValue)
-            self.fan.mode = fanMode
-            self.modeButtons?.setMode(FanMode(rawValue: fanMode.rawValue) ?? .automatic)
+            self.setFanMode(fanMode)
             
             self.setSpeed(value: Int(self.speed), then: { [weak self] in
                 DispatchQueue.main.async { [weak self] in
@@ -635,6 +640,7 @@ internal class FanView: NSStackView {
         self.sliderValueField = nil
         self.slider = nil
         self.modeButtons = nil
+        self.modeRead = nil
         self.minBtn = nil
         self.maxBtn = nil
         self.helperButton = nil
@@ -698,40 +704,23 @@ internal class FanView: NSStackView {
             width: view.frame.width,
             height: view.frame.height - 8
         ), mode: self.fan.mode)
+        if let preset = self.preset {
+            buttons.showPreset(preset)
+        }
         buttons.callback = { [weak self] (mode: FanMode) in
-            self?.debouncer?.cancel()
-            if let fan = self?.fan, mode == .automatic || fan.mode != mode {
-                self?.fan.mode = mode
-                self?.fan.customMode = mode
-                SMCHelper.shared.setFanMode(fan.id, mode: mode.rawValue)
-            }
-            self?.toggleControlView(mode == .forced)
+            guard let self else { return }
+            self.debouncer?.cancel()
+            self.setFanMode(mode)
+            self.toggleControlView(mode == .forced)
         }
-        buttons.off = { [weak self] in
-            self?.debouncer?.cancel()
-            if let fan = self?.fan {
-                if self?.fan.mode != .forced {
-                    self?.fan.mode = .forced
-                    SMCHelper.shared.setFanMode(fan.id, mode: FanMode.forced.rawValue)
-                }
-                self?.fan.customMode = .forced
-                SMCHelper.shared.setFanSpeed(fan.id, speed: 0)
-                self?.fan.customSpeed = 0
-            }
-            self?.toggleControlView(false)
-        }
-        buttons.turbo = { [weak self] in
-            self?.debouncer?.cancel()
-            if let fan = self?.fan {
-                if self?.fan.mode != .forced {
-                    self?.fan.mode = .forced
-                    SMCHelper.shared.setFanMode(fan.id, mode: FanMode.forced.rawValue)
-                }
-                self?.fan.customMode = .forced
-                SMCHelper.shared.setFanSpeed(fan.id, speed: Int(fan.maxSpeed))
-                self?.fan.customSpeed = Int(fan.maxSpeed)
-            }
-            self?.toggleControlView(false)
+        buttons.presetCallback = { [weak self] preset in
+            guard let self else { return }
+            self.debouncer?.cancel()
+            self.setFanMode(.forced, preset: preset)
+            let speed = preset == .turbo ? Int(self.fan.maxSpeed) : 0
+            SMCHelper.shared.setFanSpeed(self.fan.id, speed: speed)
+            self.fan.customSpeed = speed
+            self.toggleControlView(false)
         }
         
         view.addSubview(buttons)
@@ -784,7 +773,7 @@ internal class FanView: NSStackView {
         valueField.alignment = .center
         valueField.setContentHuggingPriority(.defaultLow, for: .horizontal)
         valueField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        if let speed = self.fan.customSpeed {
+        if self.fan.customMode == .forced, let speed = self.fan.customSpeed {
             valueField.stringValue = "\(Int(speed))"
         }
         
@@ -820,14 +809,65 @@ internal class FanView: NSStackView {
         return view
     }
     
-    private func toggleControlView(_ state: Bool) {
+    private func setFanMode(_ mode: FanMode, preset: FanPreset? = nil) {
+        self.modeRead = nil
+        self.preset = preset
+        self.fan.customMode = mode
+        guard mode.isAutomatic || self.fan.mode != mode else { return }
+        
+        self.fan.mode = mode
+        let change = UUID()
+        self.modeChange = change
+        SMCHelper.shared.setFanMode(self.fan.id, mode: mode.rawValue) { [weak self] success in
+            DispatchQueue.main.async {
+                guard let self, self.modeChange == change else { return }
+                self.modeChange = nil
+                if !success { self.refreshMode() }
+            }
+        }
+    }
+    
+    private func refreshMode() {
+        guard self.modeButtons != nil, self.controlState, self.helperInstalled, self.modeChange == nil, self.modeRead == nil else { return }
+        let id = self.fan.id
+        let request = UUID()
+        self.modeRead = request
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let mode = SMC.shared.getFanMode(id)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.modeRead == request else { return }
+                self.modeRead = nil
+                if let mode { self.updateMode(mode) }
+            }
+        }
+    }
+    
+    private func updateMode(_ mode: FanMode) {
+        guard self.modeChange == nil, self.fan.mode != mode else { return }
+        self.debouncer?.cancel()
+        self.fan.mode = mode
+        if mode.isAutomatic, self.fan.customMode == .forced {
+            self.fan.customMode = .automatic
+        }
+        self.showFanMode()
+    }
+    
+    private func showFanMode() {
+        self.preset = nil
+        self.modeButtons?.showMode(self.fan.mode)
+        if self.controlState && self.helperInstalled {
+            self.toggleControlView(self.fan.mode == .forced, restoreSpeed: false)
+        }
+    }
+    
+    private func toggleControlView(_ state: Bool, restoreSpeed: Bool = true) {
         guard let view = self.controlView else {
             return
         }
         
         if state {
-            self.slider?.doubleValue = self.speed
-            if self.speedState {
+            self.slider?.doubleValue = restoreSpeed ? self.speed : self.fan.value
+            if restoreSpeed && self.speedState {
                 self.setSpeed(value: Int(self.speed), then: {
                     DispatchQueue.main.async {
                         self.sliderValueField?.textColor = .systemBlue
@@ -851,6 +891,9 @@ internal class FanView: NSStackView {
     private func setSpeed(value: Int, then: @escaping () -> Void = {}) {
         self.sliderValueField?.stringValue = "\(value) RPM"
         self.sliderValueField?.textColor = .secondaryLabelColor
+        if self.fan.mode == .forced, self.fan.customMode != .forced {
+            self.fan.customMode = .forced
+        }
         self.fan.customSpeed = value
         
         self.debouncer?.cancel()
@@ -916,9 +959,7 @@ internal class FanView: NSStackView {
             if let buttons = self.modeButtons {
                 buttons.setMode(.forced)
             } else {
-                self.fan.mode = .forced
-                self.fan.customMode = .forced
-                SMCHelper.shared.setFanMode(self.fan.id, mode: FanMode.forced.rawValue)
+                self.setFanMode(.forced)
                 self.setSpeed(value: speed)
             }
         }
@@ -935,9 +976,7 @@ internal class FanView: NSStackView {
         if let buttons = self.modeButtons {
             buttons.setMode(.automatic)
         } else {
-            self.fan.mode = .automatic
-            self.fan.customMode = .automatic
-            SMCHelper.shared.setFanMode(self.fan.id, mode: FanMode.automatic.rawValue)
+            self.setFanMode(.automatic)
         }
     }
     
@@ -949,6 +988,7 @@ internal class FanView: NSStackView {
         }
         
         guard let speed, self.fan.customSpeed != speed else { return }
+        if self.preset != nil { self.showFanMode() }
         
         let slider = NSSlider()
         slider.tag = 4
@@ -964,6 +1004,7 @@ internal class FanView: NSStackView {
                 self.fan.value = value.value
                 
                 self.speedView?.update(value, format: self.fanValue)
+                self.refreshMode()
                 
                 self.ready = true
             }
@@ -1055,9 +1096,10 @@ internal class FanView: NSStackView {
                 if self.fan.maxSpeed != self.fan.minSpeed, let v = self.buttonsView {
                     self.addArrangedSubview(v)
                 }
-                if self.fan.mode == .forced, let v = self.controlView {
+                if self.fan.mode == .forced, self.preset == nil, let v = self.controlView {
                     self.addArrangedSubview(v)
                 }
+                self.refreshMode()
             } else {
                 self.buttonsView?.removeFromSuperview()
                 self.controlView?.removeFromSuperview()
@@ -1091,8 +1133,7 @@ internal class FanView: NSStackView {
 
 private class ModeButtons: NSStackView {
     public var callback: (FanMode) -> Void = {_ in }
-    public var turbo: () -> Void = {}
-    public var off: () -> Void = {}
+    public var presetCallback: (FanPreset) -> Void = {_ in }
     
     private var fansSyncState: Bool { Store.shared.bool(key: "Sensors_fansSync", defaultValue: false) }
     
@@ -1197,11 +1238,15 @@ private class ModeButtons: NSStackView {
         }
     }
     
-    private func toggleOffMode(_ sender: NSButton) {
+    public func showPreset(_ preset: FanPreset) {
         self.modes.change()
-        self.offBtn.state = .on
-        self.turboBtn.state = .off
-        self.off()
+        self.offBtn.state = preset == .off ? .on : .off
+        self.turboBtn.state = preset == .turbo ? .on : .off
+    }
+    
+    private func toggleOffMode(_ sender: NSButton) {
+        self.showPreset(.off)
+        self.presetCallback(.off)
         
         if sender.tag != 4 {
             NotificationCenter.default.post(name: .syncFansControl, object: nil, userInfo: ["mode": "off"])
@@ -1214,10 +1259,8 @@ private class ModeButtons: NSStackView {
             return
         }
         
-        self.modes.change()
-        self.offBtn.state = .off
-        self.turboBtn.state = .on
-        self.turbo()
+        self.showPreset(.turbo)
+        self.presetCallback(.turbo)
         
         if sender.tag != 4 {
             NotificationCenter.default.post(name: .syncFansControl, object: nil, userInfo: ["mode": "turbo"])
@@ -1246,18 +1289,15 @@ private class ModeButtons: NSStackView {
         }
     }
     
+    public func showMode(_ mode: FanMode) {
+        self.modes.change(auto: mode.isAutomatic, manual: mode == .forced)
+        self.offBtn.state = .off
+        self.turboBtn.state = .off
+    }
+    
     public func setMode(_ mode: FanMode) {
-        if mode.isAutomatic {
-            self.modes.change(auto: true)
-            self.offBtn.state = .off
-            self.turboBtn.state = .off
-            self.callback(.automatic)
-        } else if mode == .forced {
-            self.modes.change(manual: true)
-            self.offBtn.state = .off
-            self.turboBtn.state = .off
-            self.callback(.forced)
-        }
+        self.showMode(mode)
+        self.callback(mode.isAutomatic ? .automatic : .forced)
     }
 }
 
@@ -1309,12 +1349,8 @@ private class ModeSwitch: NSStackView {
         self.edgeInsets = .init(top: 2, left: 2, bottom: 2, right: 2)
         
         self.autoBtn.target = self
-        self.autoBtn.state = mode.isAutomatic ? .on : .off
-        self.autoBtn.layer?.backgroundColor = mode.isAutomatic ? self.selectedColor : NSColor.clear.cgColor
-        
         self.manualBtn.target = self
-        self.manualBtn.state = mode == .forced ? .on : .off
-        self.manualBtn.layer?.backgroundColor = mode == .forced ? self.selectedColor : NSColor.clear.cgColor
+        self.change(auto: mode.isAutomatic, manual: mode == .forced)
         
         self.addArrangedSubview(self.autoBtn)
         self.addArrangedSubview(self.manualBtn)
@@ -1344,22 +1380,12 @@ private class ModeSwitch: NSStackView {
     }
     
     @objc private func autoMode() {
-        self.autoBtn.state = .on
-        self.manualBtn.state = .off
-        
-        self.autoBtn.layer?.backgroundColor = self.selectedColor
-        self.manualBtn.layer?.backgroundColor = NSColor.clear.cgColor
-        
+        self.change(auto: true)
         self.autoCallback?()
     }
     
     @objc private func manualMode() {
-        self.autoBtn.state = .off
-        self.manualBtn.state = .on
-        
-        self.autoBtn.layer?.backgroundColor = NSColor.clear.cgColor
-        self.manualBtn.layer?.backgroundColor = self.selectedColor
-        
+        self.change(manual: true)
         self.manualCallback?()
     }
 }
