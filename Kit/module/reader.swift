@@ -51,42 +51,63 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
     public var log: NextLog {
         NextLog.shared.copy(category: "\(String(describing: self))")
     }
-    private let valueQueue = DispatchQueue(label: "eu.exelban.readerActiveQueue")
+    private let stateLock = NSLock()
     private var _value: T?
     public var value: T? {
-        get { self.valueQueue.sync { self._value } }
-        set { self.valueQueue.sync { self._value = newValue } }
+        get { self.stateLock.withLock { self._value } }
+        set { self.stateLock.withLock { self._value = newValue } }
     }
     public var name: String {
         readerName(type(of: self))
     }
     
-    public var interval: Double? = nil
+    private var _interval: Double? = nil
+    public var interval: Double? {
+        get { self.stateLock.withLock { self._interval } }
+        set { self.stateLock.withLock { self._interval = newValue } }
+    }
     public var defaultInterval: Int = 1
     public var popup: Bool = false
     public var preview: Bool = false
-    public var sleep: Bool = false
+    private var _sleep: Bool = false
+    public var sleep: Bool {
+        get { self.stateLock.withLock { self._sleep } }
+        set { self.stateLock.withLock { self._sleep = newValue } }
+    }
     
     public var alignToSecondBoundary: Bool = false
-    public var alignOffset: TimeInterval = 0
+    private var _alignOffset: TimeInterval = 0
+    public var alignOffset: TimeInterval {
+        get { self.stateLock.withLock { self._alignOffset } }
+        set { self.stateLock.withLock { self._alignOffset = newValue } }
+    }
     
     public var callbackHandler: (T?) -> Void
     
     private let module: ModuleType
-    private var history: Bool
+    private let history: Bool
     private var repeatTask: Repeater?
-    private var locked: Bool = true
+    private var _locked: Bool = true
+    private var locked: Bool {
+        get { self.stateLock.withLock { self._locked } }
+        set { self.stateLock.withLock { self._locked = newValue } }
+    }
     private var initlizalized: Bool = false
     
-    private let activeQueue = DispatchQueue(label: "eu.exelban.readerActiveQueue")
     private var _active: Bool = false
     public var active: Bool {
-        get { self.activeQueue.sync { self._active } }
-        set { self.activeQueue.sync { self._active = newValue } }
+        get { self.stateLock.withLock { self._active } }
+        set {
+            self.stateLock.withLock {
+                self._active = newValue
+                if !newValue {
+                    self.lastHistoryRead = nil
+                }
+            }
+        }
     }
     
     private var lastDBWrite: Date? = nil
-    private let historyQueue = DispatchQueue(label: "eu.exelban.readerHistoryQueue")
     private var lastHistoryRead: (uptime: TimeInterval, date: Date)? = nil
     
     private var alignGeneration: UInt = 0
@@ -127,12 +148,16 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
             self.recordHistory(value)
             self.callbackHandler(value)
             SystemStats.shared.send(key: moduleKey, value: value)
-            if let ts = self.lastDBWrite, let interval = self.interval, Date().timeIntervalSince(ts) > interval * 10 {
+            let shouldWrite = self.stateLock.withLock { () -> Bool in
+                let now = Date()
+                if let ts = self.lastDBWrite {
+                    guard let interval = self._interval, now.timeIntervalSince(ts) > interval * 10 else { return false }
+                }
+                self.lastDBWrite = now
+                return true
+            }
+            if shouldWrite {
                 DB.shared.insert(key: moduleKey, value: value)
-                self.lastDBWrite = Date()
-            } else if self.lastDBWrite == nil {
-                DB.shared.insert(key: moduleKey, value: value)
-                self.lastDBWrite = Date()
             }
         }
     }
@@ -142,27 +167,29 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
     open func terminate() {}
     
     private func recordHistory(_ value: T) {
-        guard self.history, self.active else { return }
+        guard self.history else { return }
         
-        self.historyQueue.sync {
-            guard self.active else { return }
+        let sample = self.stateLock.withLock { () -> (date: Date, duration: TimeInterval)? in
+            guard self._active else { return nil }
             let now = ProcessInfo.processInfo.systemUptime
             let date = Date()
-            let interval = self.interval ?? Double(self.defaultInterval)
+            let interval = self._interval ?? Double(self.defaultInterval)
             let previous = self.lastHistoryRead
             self.lastHistoryRead = (now, date)
-            guard let previous else { return }
+            guard let previous else { return nil }
             
             let elapsed = now - previous.uptime
-            guard elapsed > 0, elapsed <= interval * 3 else { return }
-            guard abs(date.timeIntervalSince(previous.date) - elapsed) < max(interval, 1) else { return }
-            
-            let key = "\(self.module.stringValue)@\(self.name)"
-            if let sample = value as? HistoryValues {
-                DB.shared.recordHistory(key: key, value: sample.historyValues, at: date, duration: elapsed)
-            } else {
-                DB.shared.recordHistory(key: key, value: value, at: date, duration: elapsed)
-            }
+            guard elapsed > 0, elapsed <= interval * 3 else { return nil }
+            guard abs(date.timeIntervalSince(previous.date) - elapsed) < max(interval, 1) else { return nil }
+            return (date, elapsed)
+        }
+        guard let sample else { return }
+        
+        let key = "\(self.module.stringValue)@\(self.name)"
+        if let values = value as? HistoryValues {
+            DB.shared.recordHistory(key: key, value: values.historyValues, at: sample.date, duration: sample.duration)
+        } else {
+            DB.shared.recordHistory(key: key, value: value, at: sample.date, duration: sample.duration)
         }
     }
     
@@ -174,8 +201,8 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
             return
         }
         
-        self.active = true
         self.alignQueue.sync {
+            self.active = true
             if self.alignToSecondBoundary {
                 if self.repeatTask == nil {
                     self.startAlignedRepeater()
@@ -197,9 +224,8 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
         self.alignQueue.sync {
             self.alignGeneration &+= 1
             self.repeatTask?.pause()
+            self.active = false
         }
-        self.active = false
-        self.historyQueue.sync { self.lastHistoryRead = nil }
     }
     
     open func stop() {
@@ -208,16 +234,14 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
             self.repeatTask?.pause()
             self.repeatTask = nil
             self.initlizalized = false
+            self.active = false
         }
-        self.active = false
-        self.historyQueue.sync { self.lastHistoryRead = nil }
     }
     
     public func setInterval(_ value: Int) {
         debug("Set update interval: \(value) sec", log: self.log)
-        self.interval = Double(value)
-        
         self.alignQueue.sync {
+            self.interval = Double(value)
             if self.alignToSecondBoundary {
                 self.alignGeneration &+= 1
                 self.repeatTask?.pause()
@@ -276,10 +300,14 @@ open class Reader<T: Codable>: NSObject, ReaderInternal_p {
     }
     
     public func sleepMode(state: Bool) {
-        guard state != self.sleep else { return }
+        let changed = self.stateLock.withLock { () -> Bool in
+            guard self._sleep != state else { return false }
+            self._sleep = state
+            return true
+        }
+        guard changed else { return }
         
         debug("Sleep mode: \(state ? "on" : "off")", log: self.log)
-        self.sleep = state
         
         if state {
             if self.locked {

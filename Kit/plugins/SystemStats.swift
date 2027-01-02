@@ -77,9 +77,19 @@ public class SystemStats {
         self.monitoring || self.control || self.update
     }
     public let id: UUID
-    public var isAuthorized: Bool = false
     public var auth: RemoteAuth = RemoteAuth()
-    public var plan: AccountPlan?
+    
+    private let accountLock = NSLock()
+    private var _isAuthorized: Bool = false
+    public var isAuthorized: Bool {
+        get { self.accountLock.withLock { self._isAuthorized } }
+        set { self.accountLock.withLock { self._isAuthorized = newValue } }
+    }
+    private var _plan: AccountPlan?
+    public var plan: AccountPlan? {
+        get { self.accountLock.withLock { self._plan } }
+        set { self.accountLock.withLock { self._plan = newValue } }
+    }
     
     private let log: NextLog
     private var mqtt: MQTTManager = MQTTManager()
@@ -210,8 +220,10 @@ public class SystemStats {
         self.lastRegisterTime = nil
         self.cooldownLock.unlock()
         self.mqtt.disconnect()
-        self.plan = nil
-        self.isAuthorized = false
+        self.accountLock.withLock {
+            self._plan = nil
+            self._isAuthorized = false
+        }
         debug("Logout successfully from Stats Remote", log: self.log)
         NotificationCenter.default.post(name: .remoteState, object: nil, userInfo: ["auth": self.isAuthorized])
     }
@@ -238,7 +250,7 @@ public class SystemStats {
     }
     
     public func send(key: String, value: Any) {
-        guard self.shouldSendMetric(key: key), let v = value as? RemoteType else { return }
+        guard let v = value as? RemoteType, self.shouldSendMetric(key: key) else { return }
         self.mqtt.publishMetric(key: key, value: v)
     }
     
@@ -255,8 +267,9 @@ public class SystemStats {
     
     fileprivate func shouldSendMetric(key: String) -> Bool {
         guard key != "Disk@SMARTReader" else { return false }
-        guard self.monitoring && self.isAuthorized, let module = key.split(separator: "@").first else { return false }
-        guard module != "Sensors" || self.plan == .pro || self.plan == .organization else { return false }
+        let (authorized, plan) = self.accountLock.withLock { (self._isAuthorized, self._plan) }
+        guard authorized && self.monitoring, let module = key.split(separator: "@").first else { return false }
+        guard module != "Sensors" || plan == .pro || plan == .organization else { return false }
         return self.isMonitoringEnabled(for: String(module))
     }
     

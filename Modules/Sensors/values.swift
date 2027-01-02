@@ -69,6 +69,24 @@ public protocol Sensor_p {
 }
 
 extension Sensor_p {
+    public var state: Bool {
+        self.state(in: Store.shared.snapshot())
+    }
+    public var popupState: Bool {
+        Store.shared.bool(key: "sensor_\(self.key)_popup", defaultValue: true)
+    }
+    public var notificationThreshold: String {
+        self.notificationThreshold(in: Store.shared.snapshot())
+    }
+    
+    func state(in settings: Store.Snapshot) -> Bool {
+        settings.bool(key: "sensor_\(self.key)", defaultValue: false)
+    }
+    
+    func notificationThreshold(in settings: Store.Snapshot) -> String {
+        settings.string(key: "sensor_\(self.key)_notification", defaultValue: "")
+    }
+    
     var previewValue: Double {
         if let fan = self as? Fan {
             return Double(fan.percentage)
@@ -78,23 +96,18 @@ extension Sensor_p {
 }
 
 public class Sensors_List: Codable, RemoteType, HistoryValues {
-    private var queue: DispatchQueue = DispatchQueue(label: "eu.exelban.Stats.Sensors.SynchronizedArray", attributes: .concurrent)
-    
+    private let listLock = NSLock()
     private var list: [Sensor_p] = []
     public var sensors: [Sensor_p] {
-        get {
-            self.queue.sync{ self.list }
-        }
-        set {
-            self.queue.async(flags: .barrier) {
-                self.list = newValue
-            }
-        }
+        get { self.listLock.withLock { self.list } }
+        set { self.listLock.withLock { self.list = newValue } }
     }
     
-    public func update(_ transform: ([Sensor_p]) -> [Sensor_p]) {
-        self.queue.sync(flags: .barrier) {
+    @discardableResult
+    public func update(_ transform: ([Sensor_p]) -> [Sensor_p]) -> [Sensor_p] {
+        self.listLock.withLock {
             self.list = transform(self.list)
+            return self.list
         }
     }
     
@@ -116,14 +129,14 @@ public class Sensors_List: Codable, RemoteType, HistoryValues {
         self.sensors = wrappers.map { $0.sensor }
     }
     
-    var previewSensors: [Sensor_p] {
-        let unknown = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
-        return self.sensors.filter { $0.value.isFinite && (unknown || $0.group != .unknown) }
+    static func previewSensors(_ sensors: [Sensor_p], settings: Store.Snapshot = Store.shared.snapshot()) -> [Sensor_p] {
+        let unknown = settings.bool(key: "Sensors_unknown", defaultValue: false)
+        return sensors.filter { $0.value.isFinite && (unknown || $0.group != .unknown) }
     }
     
     public var historyValues: [String: Double] {
         var values: [String: Double] = [:]
-        for sensor in self.previewSensors {
+        for sensor in Sensors_List.previewSensors(self.sensors) {
             values[sensor.key] = sensor.previewValue / 100
         }
         return values
@@ -278,20 +291,13 @@ public struct Sensor: Sensor_p, Codable {
         }
     }
     public var localValue: Double {
-        if self.type == .temperature {
-            return Double(self.formattedMiniValue.digits) ?? self.value
-        }
-        return self.value
+        guard self.type == .temperature else { return self.value }
+        return self.localValue(unit: .current)
     }
     
-    public var state: Bool {
-        Store.shared.bool(key: "sensor_\(self.key)", defaultValue: false)
-    }
-    public var popupState: Bool {
-        Store.shared.bool(key: "sensor_\(self.key)_popup", defaultValue: true)
-    }
-    public var notificationThreshold: String {
-        Store.shared.string(key: "sensor_\(self.key)_notification", defaultValue: "")
+    func localValue(unit: UnitTemperature) -> Double {
+        guard self.type == .temperature else { return self.value }
+        return Double(temperature(self.value, unit: unit).digits) ?? self.value
     }
     
     public func copy() -> Sensor {
@@ -348,16 +354,6 @@ public struct Fan: Sensor_p, Codable {
     }
     public var localValue: Double {
         return self.value
-    }
-    
-    public var state: Bool {
-        Store.shared.bool(key: "sensor_\(self.key)", defaultValue: false)
-    }
-    public var popupState: Bool {
-        Store.shared.bool(key: "sensor_\(self.key)_popup", defaultValue: true)
-    }
-    public var notificationThreshold: String {
-        Store.shared.string(key: "sensor_\(self.key)_notification", defaultValue: "")
     }
     
     public var customSpeed: Int? {

@@ -131,7 +131,7 @@ public class Bluetooth: Module {
             }
         }
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as StackWidget: widget.setValues(list)
             default: break

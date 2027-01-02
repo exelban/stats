@@ -38,7 +38,7 @@ public class TextWidget: WidgetWrapper {
         super.draw(dirtyRect)
         
         var value: String = ""
-        self.queue.sync {
+        self.stateLock.withLock {
             value = self.value
         }
         
@@ -69,7 +69,7 @@ public class TextWidget: WidgetWrapper {
     }
     
     public func setValue(_ newValue: String) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self.value != newValue else { return false }
             self.value = newValue
             return true

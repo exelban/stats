@@ -123,19 +123,18 @@ internal final class WidgetTextCache {
     func entry(_ value: String, key: String, attributes: () -> [NSAttributedString.Key: Any]) -> Entry {
         let cacheKey = "\(key)|\(value)"
         
-        self.lock.lock()
-        defer { self.lock.unlock() }
-        
-        if let cached = self.cache[cacheKey] {
+        if let cached = self.lock.withLock({ self.cache[cacheKey] }) {
             return cached
-        }
-        if self.cache.count >= self.limit {
-            self.cache.removeAll(keepingCapacity: true)
         }
         
         let string = NSAttributedString(string: value, attributes: attributes())
         let entry = Entry(string: string, width: string.size().width)
-        self.cache[cacheKey] = entry
+        self.lock.withLock {
+            if self.cache.count >= self.limit {
+                self.cache.removeAll(keepingCapacity: true)
+            }
+            self.cache[cacheKey] = entry
+        }
         return entry
     }
     

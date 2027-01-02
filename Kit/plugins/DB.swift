@@ -78,7 +78,10 @@ public class DB {
     public static let shared = DB()
     
     private var lldb: LLDB? = nil
-    private let queue = DispatchQueue(label: "eu.exelban.db")
+    private let cacheLock = NSLock()
+    private let writeQueue = DispatchQueue(label: "eu.exelban.db.write")
+    private var writeSequence: UInt64 = 0
+    private var writtenSequence: [String: UInt64] = [:]
     private let ttl: Int = 60*60
     private var compactionTimer: DispatchSourceTimer?
     
@@ -89,16 +92,16 @@ public class DB {
     private var historyBuckets: [String: [Date: HistoryBucket]] = [:]
     private var lastHistoryCleanup: Date?
     
-    public var _writeTS: [String: Date] = [:]
+    private var _writeTS: [String: Date] = [:]
     public var writeTS: [String: Date] {
-        get { self.queue.sync { self._writeTS } }
-        set { self.queue.sync { self._writeTS = newValue } }
+        get { self.cacheLock.withLock { self._writeTS } }
+        set { self.cacheLock.withLock { self._writeTS = newValue } }
     }
     
     private var _values: [String: Codable] = [:]
     public var values: [String: Codable] {
-        get { self.queue.sync { self._values } }
-        set { self.queue.sync { self._values = newValue } }
+        get { self.cacheLock.withLock { self._values } }
+        set { self.cacheLock.withLock { self._values = newValue } }
     }
     
     init() {
@@ -128,28 +131,40 @@ public class DB {
     public func setup<T: Codable>(_ type: T.Type, _ key: String) {
         self.clean(key)
         if let raw = self.lldb?.findOne(key), let value = try? JSONDecoder().decode(type, from: Data(raw.utf8)) {
-            self.queue.sync { self._values[key] = value }
+            self.cacheLock.withLock { self._values[key] = value }
         }
+    }
+    
+    private func canWrite(_ key: String, force: Bool) -> Bool {
+        guard !force, let ts = self._writeTS[key] else { return true }
+        return Date().timeIntervalSince(ts) >= 30
     }
     
     public func insert(key: String, value: Codable, force: Bool = false) {
-        let str: String? = self.queue.sync {
+        let sequence = self.cacheLock.withLock { () -> UInt64? in
             self._values[key] = value
-            let now = Date()
-            if !force, let ts = self._writeTS[key], (now.timeIntervalSince1970-ts.timeIntervalSince1970) < 30 {
-                return nil
-            }
-            guard let blobData = try? JSONEncoder().encode(value), let str = String(data: blobData, encoding: .utf8) else { return nil }
-            self._writeTS[key] = now
-            return str
+            guard self.canWrite(key, force: force) else { return nil }
+            self.writeSequence += 1
+            return self.writeSequence
         }
-        guard let str else { return }
+        guard let sequence, let data = try? JSONEncoder().encode(value), let str = String(data: data, encoding: .utf8) else { return }
         
-        self.lldb?.insert(key, value: str)
+        self.writeQueue.sync {
+            guard sequence > (self.writtenSequence[key] ?? 0) else { return }
+            let shouldWrite = self.cacheLock.withLock { () -> Bool in
+                guard self.canWrite(key, force: force) else { return false }
+                self._writeTS[key] = Date()
+                return true
+            }
+            guard shouldWrite else { return }
+            self.writtenSequence[key] = sequence
+            self.lldb?.insert(key, value: str)
+        }
     }
     
     public func findOne<T: Decodable>(_ dynamicType: T.Type, key: String) -> T? {
-        return self.values[key] as? T
+        let value = self.cacheLock.withLock { self._values[key] }
+        return value as? T
     }
     
     public func recordHistory<T: Encodable>(key: String, value: T, at: Date = Date(), duration: TimeInterval = 1) {

@@ -291,7 +291,7 @@ public class Remote: Module {
             self.popupView.callback(snapshot)
         }
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as DotWidget:
                 widget.setValue(self.aggregateColor(snapshot))

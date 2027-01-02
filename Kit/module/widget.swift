@@ -159,13 +159,12 @@ open class WidgetWrapper: NSView, widget_p {
     public var widthHandler: (() -> Void)? = nil
     public var onClick: (() -> Void)? = nil
     public var shadowSize: CGSize
-    internal var queue: DispatchQueue
+    internal let stateLock = NSLock()
     
     public init(_ type: widget_t, title: String, frame: NSRect) {
         self.type = type
         self.title = title
         self.shadowSize = frame.size
-        self.queue = DispatchQueue(label: "eu.exelban.Stats.WidgetWrapper.\(type.rawValue).\(title)")
         
         super.init(frame: frame)
     }
@@ -261,7 +260,7 @@ public class SWidget {
        Store.shared.bool(key: "keep_menubar_positions", defaultValue: false)
     }
     
-    private var list: [widget_t] {
+    fileprivate var list: [widget_t] {
         get {
             let string = Store.shared.string(key: "\(self.module)_widget", defaultValue: self.defaultWidget.rawValue)
             return string.split(separator: ",").map{ (widget_t(rawValue: String($0)) ?? .unknown)}
@@ -380,7 +379,7 @@ public class MenuBar {
     
     private var moduleName: String
     private var menuBarItem: NSStatusItem? = nil
-    private var queue: DispatchQueue
+    private let stateLock = NSLock()
     
     private var combinedModules: Bool {
         Store.shared.bool(key: "CombinedModules", defaultValue: false)
@@ -389,7 +388,8 @@ public class MenuBar {
     public var view: MenuBarView = MenuBarView()
     public var oneView: Bool = false
     public var activeWidgets: [SWidget] {
-        self.widgets.filter({ $0.isActive })
+        guard let list = self.widgets.first?.list else { return [] }
+        return self.widgets.filter{ list.contains($0.type) }
     }
     public var sortedWidgets: [widget_t] {
         get {
@@ -403,13 +403,12 @@ public class MenuBar {
     
     private var _active: Bool = false
     public var active: Bool {
-        get { self.queue.sync { self._active } }
-        set { self.queue.sync { self._active = newValue } }
+        get { self.stateLock.withLock { self._active } }
+        set { self.stateLock.withLock { self._active = newValue } }
     }
     
     init(moduleName: String) {
         self.moduleName = moduleName
-        self.queue = DispatchQueue(label: "eu.exelban.Stats.MenuBar.\(moduleName)")
         self.oneView = Store.shared.bool(key: "\(self.moduleName)_oneView", defaultValue: self.oneView)
         self.view.identifier = NSUserInterfaceItemIdentifier(rawValue: moduleName)
         

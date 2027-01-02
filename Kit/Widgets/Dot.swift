@@ -46,7 +46,7 @@ public class DotWidget: WidgetWrapper {
         super.draw(dirtyRect)
         
         var value: NSColor = .systemGreen
-        self.queue.sync {
+        self.stateLock.withLock {
             value = self.value
         }
         
@@ -56,7 +56,7 @@ public class DotWidget: WidgetWrapper {
     }
     
     public func setValue(_ value: NSColor) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self.value != value else { return false }
             self.value = value
             return true

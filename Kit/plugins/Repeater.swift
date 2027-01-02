@@ -36,9 +36,9 @@ internal class Repeater {
         }
     }
     
-    private func setupTimer(_ interval: Int) {
+    private func setupTimer(_ interval: Int, immediate: Bool = false) {
         self.timer.schedule(
-            deadline: DispatchTime.now() + Double(interval),
+            deadline: immediate ? .now() : .now() + Double(interval),
             repeating: .seconds(interval),
             leeway: .milliseconds(200)
         )
@@ -66,10 +66,9 @@ internal class Repeater {
             self.pause()
         }
         
-        self.setupTimer(seconds)
+        self.setupTimer(seconds, immediate: restart)
         
         if restart {
-            self.callback()
             self.start()
         }
     }

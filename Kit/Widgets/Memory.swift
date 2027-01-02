@@ -69,7 +69,7 @@ public class MemoryWidget: WidgetWrapper {
         var value: (String, String) = ("", "")
         var percentage: Double = 0
         var pressureLevel: RAMPressure = .normal
-        self.queue.sync {
+        self.stateLock.withLock {
             value = self.value
             percentage = self.percentage
             pressureLevel = self.pressureLevel
@@ -138,7 +138,7 @@ public class MemoryWidget: WidgetWrapper {
     }
     
     public func setValue(_ value: (String, String), usedPercentage: Double) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self.value != value || self.percentage != usedPercentage else { return false }
             self.value = value
             self.percentage = usedPercentage
@@ -151,7 +151,7 @@ public class MemoryWidget: WidgetWrapper {
     }
     
     public func setPressure(_ newPressureLevel: RAMPressure) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self.pressureLevel != newPressureLevel else { return false }
             self.pressureLevel = newPressureLevel
             return true

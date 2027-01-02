@@ -72,7 +72,7 @@ public class BatteryWidget: WidgetWrapper {
         var ACStatus: Bool = false
         var optimizedCharging: Bool = false
         var timeFormat: String = "short"
-        self.queue.sync {
+        self.stateLock.withLock {
             percentage = self._percentage
             time = self._time
             charging = self._charging
@@ -379,9 +379,9 @@ public class BatteryWidget: WidgetWrapper {
     }
     
     public func setValue(percentage: Double? = nil, ACStatus: Bool? = nil, isCharging: Bool? = nil, optimizedCharging: Bool? = nil, time: Int? = nil) {
-        let updated = self.queue.sync { () -> Bool in
+        let timeFormat = Store.shared.string(key: "\(self.title)_timeFormat", defaultValue: "short")
+        let updated = self.stateLock.withLock { () -> Bool in
             var updated: Bool = false
-            let timeFormat: String = Store.shared.string(key: "\(self.title)_timeFormat", defaultValue: self.timeFormat)
             
             if self._percentage != percentage {
                 self._percentage = percentage
@@ -529,7 +529,7 @@ public class BatteryDetailsWidget: WidgetWrapper {
         var timeFormat: String = "short"
         var percentage: Double? = nil
         var time: Int = 0
-        self.queue.sync {
+        self.stateLock.withLock {
             mode = self.mode
             timeFormat = self.timeFormat
             percentage = self.percentage
@@ -622,9 +622,9 @@ public class BatteryDetailsWidget: WidgetWrapper {
     }
     
     public func setValue(percentage: Double? = nil, time: Int? = nil) {
-        let updated = self.queue.sync { () -> Bool in
+        let timeFormat = Store.shared.string(key: "\(self.title)_timeFormat", defaultValue: "short")
+        let updated = self.stateLock.withLock { () -> Bool in
             var updated: Bool = false
-            let timeFormat: String = Store.shared.string(key: "\(self.title)_timeFormat", defaultValue: self.timeFormat)
             
             if self.percentage != percentage {
                 self.percentage = percentage
@@ -667,7 +667,7 @@ public class BatteryDetailsWidget: WidgetWrapper {
     
     @objc private func toggleMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        self.queue.sync {
+        self.stateLock.withLock {
             self.mode = key
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_mode", value: key)

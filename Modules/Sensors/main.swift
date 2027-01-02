@@ -20,19 +20,12 @@ public class Sensors: Module {
     private let notificationsView: Notifications
     private let previewView: Preview
     
-    private var fanValueState: FanValue {
-        FanValue(rawValue: Store.shared.string(key: "\(self.config.name)_fanValue", defaultValue: "percentage")) ?? .percentage
-    }
-    
-    private var selectedSensor: String
-    
     public init() {
         self.settingsView = Settings(.sensors)
         self.popupView = Popup()
         self.portalView = Portal(.sensors)
         self.notificationsView = Notifications(.sensors)
         self.previewView = Preview(.sensors)
-        self.selectedSensor = Store.shared.string(key: "\(ModuleType.sensors.stringValue)_sensor", defaultValue: "Average System Total")
         
         super.init(
             moduleType: .sensors,
@@ -48,10 +41,7 @@ public class Sensors: Module {
             self?.usageCallback(value)
         }
         
-        self.settingsView.setList(self.sensorsReader?.list.sensors)
-        self.popupView.setup(self.sensorsReader?.list.sensors)
-        self.portalView.setup(self.sensorsReader?.list.sensors)
-        self.notificationsView.setup(self.sensorsReader?.list.sensors)
+        self.setupSensors()
         
         self.settingsView.callback = { [weak self] in
             self?.sensorsReader?.read()
@@ -63,28 +53,14 @@ public class Sensors: Module {
             DispatchQueue.global(qos: .background).async {
                 self?.sensorsReader?.HIDCallback()
                 DispatchQueue.main.async {
-                    self?.popupView.setup(self?.sensorsReader?.list.sensors)
-                    self?.portalView.setup(self?.sensorsReader?.list.sensors)
-                    self?.settingsView.setList(self?.sensorsReader?.list.sensors)
-                    self?.notificationsView.setup(self?.sensorsReader?.list.sensors)
+                    self?.setupSensors()
                 }
             }
         }
         self.settingsView.unknownCallback = { [weak self] in
-            DispatchQueue.global(qos: .background).async {
-                self?.sensorsReader?.unknownCallback()
-                DispatchQueue.main.async {
-                    self?.popupView.setup(self?.sensorsReader?.list.sensors)
-                    self?.portalView.setup(self?.sensorsReader?.list.sensors)
-                    self?.settingsView.setList(self?.sensorsReader?.list.sensors)
-                    self?.notificationsView.setup(self?.sensorsReader?.list.sensors)
-                }
+            DispatchQueue.main.async {
+                self?.setupSensors()
             }
-        }
-        self.selectedSensor = Store.shared.string(key: "\(ModuleType.sensors.stringValue)_sensor", defaultValue: self.selectedSensor)
-        self.settingsView.selectedHandler = { [weak self] value in
-            self?.selectedSensor = value
-            self?.sensorsReader?.read()
         }
         
         self.setReaders([self.sensorsReader])
@@ -102,24 +78,37 @@ public class Sensors: Module {
         }
     }
     
+    private func setupSensors() {
+        let sensors = self.sensorsReader?.list.sensors
+        self.settingsView.setList(sensors)
+        self.popupView.setup(sensors)
+        self.portalView.setup(sensors)
+        self.notificationsView.setup(sensors)
+    }
+    
     private func usageCallback(_ raw: Sensors_List?) {
         guard let value = raw, self.enabled else { return }
         
-        self.popupView.usageCallback(value.sensors)
-        self.previewView.usageCallback(value.previewSensors)
-        self.portalView.usageCallback(value.sensors)
-        self.notificationsView.usageCallback(value.sensors)
+        let sensors = value.sensors
+        let settings = Store.shared.snapshot()
+        let selectedSensor = settings.string(key: "\(ModuleType.sensors.stringValue)_sensor", defaultValue: "Average System Total")
+        let fanValueState = FanValue(rawValue: settings.string(key: "\(self.config.name)_fanValue", defaultValue: "percentage")) ?? .percentage
         
-        let activeWidgets = self.menuBar.widgets.filter{ $0.isActive }
+        self.popupView.usageCallback(sensors)
+        self.previewView.usageCallback(Sensors_List.previewSensors(sensors, settings: settings))
+        self.portalView.usageCallback(sensors)
+        self.notificationsView.usageCallback(sensors, settings: settings)
+        
+        let activeWidgets = self.menuBar.activeWidgets
         self.sensorsReader?.sleepMode(state: activeWidgets.contains(where: {$0.item is Label}) && activeWidgets.count == 1)
         
         activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as Mini:
-                if let active = value.sensors.first(where: { $0.key == self.selectedSensor }) {
+                if let active = sensors.first(where: { $0.key == selectedSensor }) {
                     var value: Double = active.localValue/100
                     var unit: String = active.miniUnit
-                    if let fan = active as? Fan, self.fanValueState == .percentage {
+                    if let fan = active as? Fan, fanValueState == .percentage {
                         value = Double(fan.percentage)/100
                         unit = "%"
                     }
@@ -132,11 +121,11 @@ public class Sensors: Module {
             case let widget as StackWidget:
                 var list: [Stack_t] = []
                 
-                value.sensors.forEach { (s: Sensor_p) in
-                    if s.state {
+                sensors.forEach { (s: Sensor_p) in
+                    if s.state(in: settings) {
                         var value = s.formattedMiniValue
                         if let f = s as? Fan {
-                            if self.fanValueState == .percentage {
+                            if fanValueState == .percentage {
                                 value = "\(f.percentage)%"
                             }
                         }
@@ -147,14 +136,14 @@ public class Sensors: Module {
                 widget.setValues(list)
             case let widget as BarChart:
                 var flatList: [[ColorValue]] = []
-                value.sensors.filter{ $0 is Fan }.forEach { (s: Sensor_p) in
-                    if s.state, let f = s as? Fan {
+                sensors.filter{ $0 is Fan }.forEach { (s: Sensor_p) in
+                    if s.state(in: settings), let f = s as? Fan {
                         flatList.append([ColorValue(Double(f.percentage) / 100)])
                     }
                 }
                 widget.setValue(flatList)
             case let widget as IconWidget:
-                widget.setValue(value.sensors.contains(where: { $0 is Fan && !$0.isComputed && $0.value > 0 }))
+                widget.setValue(sensors.contains(where: { $0 is Fan && !$0.isComputed && $0.value > 0 }))
             default: break
             }
         }

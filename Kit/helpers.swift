@@ -891,9 +891,9 @@ public extension UnitTemperature {
     }
 }
 
-public func temperature(_ value: Double, defaultUnit: UnitTemperature = UnitTemperature.celsius, fractionDigits: Int = 0) -> String {
+public func temperature(_ value: Double, defaultUnit: UnitTemperature = UnitTemperature.celsius, fractionDigits: Int = 0, unit: UnitTemperature = .current) -> String {
     var measurement = Measurement(value: value, unit: defaultUnit)
-    measurement.convert(to: UnitTemperature.current)
+    measurement.convert(to: unit)
     
     return FormatterCache.shared.temperature(measurement, fractionDigits: fractionDigits)
 }
@@ -999,10 +999,11 @@ private func processData(path: String, arguments: [String], environment: [String
     guard let timeout else { return readOutput() }
     
     var outputData: Data?
-    let drain = DispatchWorkItem {
+    let drain = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async(execute: DispatchWorkItem {
         outputData = readOutput()
-    }
-    DispatchQueue.global().async(execute: drain)
+        drain.signal()
+    })
     
     var timedOut = false
     if exited.wait(timeout: .now() + timeout) == .timedOut {

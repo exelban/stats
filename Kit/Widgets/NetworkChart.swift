@@ -128,7 +128,7 @@ public class NetworkChart: WidgetWrapper {
         var labelString: [NSAttributedString] = []
         var downloadColor: SColor = .secondBlue
         var uploadColor: SColor = .secondRed
-        self.queue.sync {
+        self.stateLock.withLock {
             points = self.points
             labelState = self.labelState
             gradientFillState = self.gradientFillState
@@ -279,7 +279,7 @@ public class NetworkChart: WidgetWrapper {
     }
     
     public func setValue(upload: Double, download: Double) {
-        self.queue.sync {
+        self.stateLock.withLock {
             self.points.remove(at: 0)
             self.points.append((upload, download))
         }
@@ -348,7 +348,7 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleLabel(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.labelState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_label", value: self.labelState)
@@ -357,14 +357,14 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleBox(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.boxState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_box", value: self.boxState)
         
         if self.frameState {
             self.frameSettingsView?.state = .off
-            self.queue.sync {
+            self.stateLock.withLock {
                 self.frameState = false
             }
             Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_frame", value: self.frameState)
@@ -375,14 +375,14 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleFrame(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.frameState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_frame", value: self.frameState)
         
         if self.boxState {
             self.boxSettingsView?.state = .off
-            self.queue.sync {
+            self.stateLock.withLock {
                 self.boxState = false
             }
             Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_box", value: self.boxState)
@@ -393,7 +393,7 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleHistoryCount(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String, let num = Int(key) else { return }
-        self.queue.sync {
+        self.stateLock.withLock {
             self.historyCount = num
             
             if num < self.points.count {
@@ -409,7 +409,7 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleDownloadColor(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        self.queue.sync {
+        self.stateLock.withLock {
             self.downloadColor = SColor.fromString(key, defaultValue: self.downloadColor)
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_downloadColor", value: self.downloadColor.key)
@@ -418,7 +418,7 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleUploadColor(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        self.queue.sync {
+        self.stateLock.withLock {
             self.uploadColor = SColor.fromString(key, defaultValue: self.uploadColor)
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_uploadColor", value: self.uploadColor.key)
@@ -427,7 +427,7 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleGradientFill(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.gradientFillState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_gradientFill", value: self.gradientFillState)
@@ -437,7 +437,7 @@ public class NetworkChart: WidgetWrapper {
     @objc private func toggleScale(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String,
               let value = Scale.allCases.first(where: { $0.key == key }) else { return }
-        self.queue.sync {
+        self.stateLock.withLock {
             self.scaleState = value
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_scale", value: key)
@@ -446,7 +446,7 @@ public class NetworkChart: WidgetWrapper {
     
     @objc private func toggleReverseOrder(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.reverseOrderState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_reverseOrder", value: self.reverseOrderState)

@@ -101,12 +101,8 @@ extension CWChannel {
 
 internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationManagerDelegate {
     private var reachability: Reachability = Reachability(start: true)
-    private let variablesQueue = DispatchQueue(label: "eu.exelban.NetworkUsageReader")
-    private var _usage: Network_Usage = Network_Usage()
-    public var usage: Network_Usage {
-        get { self.variablesQueue.sync { self._usage } }
-        set { self.variablesQueue.sync { self._usage = newValue } }
-    }
+    private let usageLock = NSLock()
+    private var usage = Network_Usage()
     
     private let virtualInterfacePrefixes = ["utun", "ipsec", "ppp", "tun", "tap", "gif", "stf", "wg"]
     
@@ -210,11 +206,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     private var lastDetailsReadTS: Date = .distantPast
     
     private let detailsQueue = DispatchQueue(label: "eu.exelban.NetworkDetailsReader")
-    private var _detailsInProgress: Bool = false
-    private var detailsInProgress: Bool {
-        get { self.variablesQueue.sync { self._detailsInProgress } }
-        set { self.variablesQueue.sync { self._detailsInProgress = newValue } }
-    }
+    private var detailsInProgress: Bool = false
     
     public override func setup() {
         self.reachability.reachable = { [weak self] in
@@ -229,10 +221,10 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             guard let self else { return }
             if self.active {
                 self.resetWiFiDetails()
-                let usage = self.variablesQueue.sync {
+                let usage = self.usageLock.withLock {
                     self.previousCounters = nil
-                    self._usage.reset()
-                    return self._usage
+                    self.usage.reset()
+                    return self.usage
                 }
                 self.callback(usage)
             }
@@ -250,8 +242,10 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         }
         
         if let usage = self.value {
-            self.usage = usage
-            self.usage.bandwidth = Bandwidth()
+            self.usageLock.withLock {
+                self.usage = usage
+                self.usage.bandwidth = Bandwidth()
+            }
         }
         
         self.checkUsageReset()
@@ -268,12 +262,12 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     
     public override func start() {
         let restarting = !self.active
-        self.variablesQueue.sync {
+        self.usageLock.withLock {
             if restarting {
                 self.previousCounters = nil
-                self._usage.bandwidth = Bandwidth()
+                self.usage.bandwidth = Bandwidth()
             }
-            self._usage.wifiLocationAuthorization = nil
+            self.usage.wifiLocationAuthorization = nil
         }
         super.start()
         self.wifiClient.delegate = self
@@ -303,16 +297,16 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         if interfaceID != self.lastInterfaceID {
             self.lastInterfaceID = interfaceID
             self.resetWiFiDetails()
-            self.lastDetailsReadTS = .distantPast
+            self.usageLock.withLock { self.lastDetailsReadTS = .distantPast }
         }
         
-        self.requestDetails()
+        self.requestDetails(interfaceID)
         
         let current: Bandwidth?
         if reader == "interface" {
-            current = self.readInterfaceBandwidth()
+            current = self.readInterfaceBandwidth(interfaceID)
         } else {
-            self.readInterfaceStatus()
+            self.readInterfaceStatus(interfaceID)
             current = self.readProcessBandwidth()
         }
         
@@ -321,7 +315,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         let maxDelta = Int64(12_500_000_000 * interval) // 100 Gbps
         let adjustForVPN = self.vpnConnection && self.VPNMode
         let reachable = self.reachability.isReachable
-        let usage = self.variablesQueue.sync {
+        let usage = self.usageLock.withLock {
             var delta = Bandwidth()
             if !sourceChanged, let previous = self.previousCounters, let current {
                 delta.upload = max(0, current.upload - previous.upload)
@@ -330,20 +324,20 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
                 if delta.download > maxDelta { delta.download = 0 }
             }
             self.previousCounters = current
-            self._usage.total.upload += delta.upload
-            self._usage.total.download += delta.download
+            self.usage.total.upload += delta.upload
+            self.usage.total.download += delta.download
             if adjustForVPN {
                 delta.upload /= 2
                 delta.download /= 2
             }
-            self._usage.bandwidth = delta
-            self._usage.status = reachable
-            return self._usage
+            self.usage.bandwidth = delta
+            self.usage.status = reachable
+            return self.usage
         }
         self.callback(usage)
     }
     
-    private func readInterfaceBandwidth() -> Bandwidth? {
+    private func readInterfaceBandwidth(_ interfaceID: String) -> Bandwidth? {
         var interfaceAddresses: UnsafeMutablePointer<ifaddrs>? = nil
         guard getifaddrs(&interfaceAddresses) == 0 else {
             return nil
@@ -354,17 +348,17 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             defer { pointer = pointer?.pointee.ifa_next }
             guard let pointer = pointer else { break }
             
-            if String(cString: pointer.pointee.ifa_name) != self.interfaceID {
+            if String(cString: pointer.pointee.ifa_name) != interfaceID {
                 continue
             }
             self.updateInterfaceInfo(pointer)
         }
         freeifaddrs(interfaceAddresses)
         
-        return self.getBytesInfo()
+        return self.getBytesInfo(interfaceID)
     }
     
-    private func readInterfaceStatus() {
+    private func readInterfaceStatus(_ interfaceID: String) {
         var interfaceAddresses: UnsafeMutablePointer<ifaddrs>? = nil
         guard getifaddrs(&interfaceAddresses) == 0 else { return }
         
@@ -373,7 +367,7 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             defer { pointer = pointer?.pointee.ifa_next }
             guard let pointer = pointer else { break }
             
-            if String(cString: pointer.pointee.ifa_name) != self.interfaceID {
+            if String(cString: pointer.pointee.ifa_name) != interfaceID {
                 continue
             }
             self.updateInterfaceInfo(pointer)
@@ -403,11 +397,11 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             }
         }
         
-        self.variablesQueue.sync {
-            guard self._usage.interface?.BSDName == interfaceID else { return }
-            self._usage.interface?.status = status
+        self.usageLock.withLock {
+            guard self.usage.interface?.BSDName == interfaceID else { return }
+            self.usage.interface?.status = status
             if let transmitRate {
-                self._usage.interface?.transmitRate = transmitRate
+                self.usage.interface?.transmitRate = transmitRate
             }
         }
         
@@ -460,50 +454,50 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         return foundCounters ? Bandwidth(upload: totalUpload, download: totalDownload) : nil
     }
     
-    private func requestDetails() {
-        guard !self.interfaceID.isEmpty, !self.detailsInProgress else { return }
-        if Date().timeIntervalSince(self.lastDetailsReadTS) < 15 { return }
+    private func requestDetails(_ interfaceID: String) {
+        guard !interfaceID.isEmpty else { return }
+        let requested = self.usageLock.withLock { () -> Bool in
+            guard !self.detailsInProgress, Date().timeIntervalSince(self.lastDetailsReadTS) >= 15 else { return false }
+            self.detailsInProgress = true
+            return true
+        }
+        guard requested else { return }
         
-        self.detailsInProgress = true
         self.detailsQueue.async { [weak self] in
             guard let self else { return }
             self.getDetails()
-            self.detailsInProgress = false
+            self.usageLock.withLock { self.detailsInProgress = false }
         }
     }
     
     public func getDetails() {
-        guard !self.interfaceID.isEmpty else { return }
-        
-        let now = Date()
-        if now.timeIntervalSince(self.lastDetailsReadTS) < 15 { return }
-        
         let interfaceID = self.interfaceID
+        guard !interfaceID.isEmpty else { return }
+        guard self.usageLock.withLock({ Date().timeIntervalSince(self.lastDetailsReadTS) >= 15 }) else { return }
+        
         var found = false
         for interface in SCNetworkInterfaceCopyAll() as NSArray {
             if let bsdName = SCNetworkInterfaceGetBSDName(interface as! SCNetworkInterface), bsdName as String == interfaceID,
                let type = SCNetworkInterfaceGetInterfaceType(interface as! SCNetworkInterface),
                let displayName = SCNetworkInterfaceGetLocalizedDisplayName(interface as! SCNetworkInterface),
                let address = SCNetworkInterfaceGetHardwareAddressString(interface as! SCNetworkInterface) {
-                self.variablesQueue.sync {
-                    if self._usage.interface?.BSDName != interfaceID {
-                        self._usage.interface = Network_interface(BSDName: interfaceID)
+                let connectionType: Network_t
+                switch type {
+                case kSCNetworkInterfaceTypeEthernet: connectionType = .ethernet
+                case kSCNetworkInterfaceTypeIEEE80211, kSCNetworkInterfaceTypeWWAN: connectionType = .wifi
+                case kSCNetworkInterfaceTypeBluetooth: connectionType = .bluetooth
+                default: connectionType = .other
+                }
+                
+                self.usageLock.withLock {
+                    if self.usage.interface?.BSDName != interfaceID {
+                        self.usage.interface = Network_interface(BSDName: interfaceID)
                     }
-                    self._usage.interface?.displayName = displayName as String
-                    self._usage.interface?.address = address as String
+                    self.usage.interface?.displayName = displayName as String
+                    self.usage.interface?.address = address as String
+                    self.usage.connectionType = connectionType
                 }
                 found = true
-                
-                switch type {
-                case kSCNetworkInterfaceTypeEthernet:
-                    self.usage.connectionType = .ethernet
-                case kSCNetworkInterfaceTypeIEEE80211, kSCNetworkInterfaceTypeWWAN:
-                    self.usage.connectionType = .wifi
-                case kSCNetworkInterfaceTypeBluetooth:
-                    self.usage.connectionType = .bluetooth
-                default:
-                    self.usage.connectionType = .other
-                }
             }
         }
         
@@ -513,71 +507,76 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
                    let serviceID = SCNetworkServiceGetServiceID(service) {
                     let key = "State:/Network/Service/\(serviceID)/DNS" as CFString
                     if let settings = SCDynamicStoreCopyValue(nil, key) as? [String: Any] {
-                        self.usage.dns = settings["ServerAddresses"] as? [String] ?? []
+                        let dns = settings["ServerAddresses"] as? [String] ?? []
+                        self.usageLock.withLock { self.usage.dns = dns }
                     }
                 }
             }
         }
         
-        guard found else {
-            self.usage.interface = nil
-            self.usage.connectionType = nil
-            self.usage.wifiDetails.reset()
+        let needsWiFi = self.usageLock.withLock { () -> Bool in
             self.lastDetailsReadTS = Date()
-            return
-        }
-        
-        if self.usage.connectionType != .wifi {
-            self.usage.wifiDetails.reset()
-        }
-        
-        if !self.isUsableSSID(self.usage.wifiDetails.ssid) {
+            if !found {
+                self.usage.interface = nil
+                self.usage.connectionType = nil
+            }
+            guard self.usage.connectionType == .wifi else {
+                self.usage.wifiDetails.reset()
+                return false
+            }
+            if self.isUsableSSID(self.usage.wifiDetails.ssid) { return false }
             self.usage.wifiDetails.ssid = nil
+            return true
         }
-        
-        if self.usage.connectionType == .wifi && self.usage.wifiDetails.ssid == nil || self.usage.wifiDetails.ssid?.isEmpty == true {
+        if needsWiFi {
             self.getWiFiDetails()
         }
-        
-        self.lastDetailsReadTS = Date()
     }
     
     private func getWiFiDetails() {
-        guard self.usage.connectionType == .wifi else { return }
+        let usage = self.usageLock.withLock { self.usage }
+        guard usage.connectionType == .wifi else { return }
         let interfaceID = self.interfaceID
+        var details = usage.wifiDetails
         
         if let interface = CWWiFiClient.shared().interface(withName: interfaceID) {
-            if self.usage.wifiLocationAuthorization == .authorized {
+            if usage.wifiLocationAuthorization == .authorized {
                 if let ssid = interface.ssid(), self.isUsableSSID(ssid) {
-                    if ssid != self.usage.wifiDetails.ssid {
-                        self.resetWiFiDetails()
+                    if ssid != details.ssid {
+                        details.reset()
                     }
-                    self.usage.wifiDetails.ssid = ssid
+                    details.ssid = ssid
                 }
                 if let bssid = interface.bssid() {
-                    self.usage.wifiDetails.bssid = bssid
+                    details.bssid = bssid
                 }
             } else {
-                self.usage.wifiDetails.ssid = nil
-                self.usage.wifiDetails.bssid = nil
+                details.ssid = nil
+                details.bssid = nil
             }
             if let cc = interface.countryCode() {
-                self.usage.wifiDetails.countryCode = cc
+                details.countryCode = cc
             }
             
-            self.usage.wifiDetails.RSSI = interface.rssiValue()
-            self.usage.wifiDetails.noise = interface.noiseMeasurement()
+            details.RSSI = interface.rssiValue()
+            details.noise = interface.noiseMeasurement()
             
-            self.usage.wifiDetails.standard = interface.activePHYMode().description
-            self.usage.wifiDetails.mode = interface.interfaceMode().description
-            self.usage.wifiDetails.security = interface.security().description
+            details.standard = interface.activePHYMode().description
+            details.mode = interface.interfaceMode().description
+            details.security = interface.security().description
             
             if let ch = interface.wlanChannel() {
-                self.usage.wifiDetails.channel = ch.description
+                details.channel = ch.description
                 
-                self.usage.wifiDetails.channelBand = ch.channelBand.description
-                self.usage.wifiDetails.channelWidth = ch.channelWidth.description
-                self.usage.wifiDetails.channelNumber = ch.channelNumber.description
+                details.channelBand = ch.channelBand.description
+                details.channelWidth = ch.channelWidth.description
+                details.channelNumber = ch.channelNumber.description
+            }
+            
+            self.usageLock.withLock {
+                guard self.usage.connectionType == .wifi, self.usage.interface?.BSDName == interfaceID,
+                      self.usage.wifiLocationAuthorization == usage.wifiLocationAuthorization else { return }
+                self.usage.wifiDetails = details
             }
         }
     }
@@ -625,21 +624,22 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         }
         self.detailsQueue.async { [weak self] in
             guard let self, self.active else { return }
-            let changed = self.variablesQueue.sync { () -> Bool in
-                guard self._usage.wifiLocationAuthorization != authorization else { return false }
-                self._usage.wifiLocationAuthorization = authorization
+            let changed = self.usageLock.withLock { () -> Bool in
+                guard self.usage.wifiLocationAuthorization != authorization else { return false }
+                self.usage.wifiLocationAuthorization = authorization
                 return true
             }
             guard changed else { return }
             self.resetWiFiDetails()
             self.getWiFiDetails()
-            self.callback(self.usage)
+            let usage = self.usageLock.withLock { self.usage }
+            self.callback(usage)
         }
     }
     
     private func resetWiFiDetails() {
-        self.variablesQueue.sync {
-            self._usage.wifiDetails.reset()
+        self.usageLock.withLock {
+            self.usage.wifiDetails.reset()
         }
     }
     
@@ -653,10 +653,12 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
         
         let ipStr = String(cString: ip)
         guard !ipStr.isEmpty else { return }
-        if family == UInt8(AF_INET) {
-            self.usage.laddr.v4 = ipStr
-        } else {
-            self.usage.laddr.v6 = ipStr
+        self.usageLock.withLock {
+            if family == UInt8(AF_INET) {
+                self.usage.laddr.v4 = ipStr
+            } else {
+                self.usage.laddr.v6 = ipStr
+            }
         }
     }
     
@@ -673,11 +675,13 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             let response = syncShell("curl -s -4 https://ip.mac-stats.com")
             if !response.isEmpty, let data = response.data(using: .utf8),
                let addr = try? JSONDecoder().decode(Addr_s.self, from: data) {
-                if let ip = addr.ipv4, self.isIPv4(ip) {
-                    self.usage.raddr.v4 = ip
-                }
-                if let countryCode = addr.country {
-                    self.usage.raddr.countryCode = countryCode
+                self.usageLock.withLock {
+                    if let ip = addr.ipv4, self.isIPv4(ip) {
+                        self.usage.raddr.v4 = ip
+                    }
+                    if let countryCode = addr.country {
+                        self.usage.raddr.countryCode = countryCode
+                    }
                 }
             }
         }
@@ -685,18 +689,20 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
             let response = syncShell("curl -s -6 https://ip.mac-stats.com")
             if !response.isEmpty, let data = response.data(using: .utf8),
                let addr = try? JSONDecoder().decode(Addr_s.self, from: data) {
-                if let ip = addr.ipv6, !self.isIPv4(ip) {
-                    self.usage.raddr.v6 = ip
-                }
-                if let countryCode = addr.country {
-                    self.usage.raddr.countryCode = countryCode
+                self.usageLock.withLock {
+                    if let ip = addr.ipv6, !self.isIPv4(ip) {
+                        self.usage.raddr.v6 = ip
+                    }
+                    if let countryCode = addr.country {
+                        self.usage.raddr.countryCode = countryCode
+                    }
                 }
             }
         }
     }
     
-    private func getBytesInfo() -> Bandwidth? {
-        let index = if_nametoindex(self.interfaceID)
+    private func getBytesInfo(_ interfaceID: String) -> Bandwidth? {
+        let index = if_nametoindex(interfaceID)
         guard index != 0 else { return nil }
         
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, Int32(index)]
@@ -738,8 +744,10 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     }
     
     @objc func refreshPublicIP() {
-        self.usage.raddr.v4 = nil
-        self.usage.raddr.v6 = nil
+        self.usageLock.withLock {
+            self.usage.raddr.v4 = nil
+            self.usage.raddr.v6 = nil
+        }
         
         DispatchQueue.global(qos: .background).async {
             self.getPublicIP()
@@ -780,10 +788,10 @@ internal class UsageReader: Reader<Network_Usage>, CWEventDelegate, CLLocationMa
     
     @objc func resetTotalNetworkUsage() {
         let date = Date()
-        let usage = self.variablesQueue.sync {
-            self._usage.total = Bandwidth()
-            self._usage.lastReset = date
-            return self._usage
+        let usage = self.usageLock.withLock {
+            self.usage.total = Bandwidth()
+            self.usage.lastReset = date
+            return self.usage
         }
         self.save(usage)
         self.nextUsageResetDate = self.nextUsageReset(after: date)
@@ -968,8 +976,6 @@ internal class ConnectivityReaderWrapper {
 
 // inspired by https://github.com/samiyr/SwiftyPing
 internal class ConnectivityReader: Reader<Network_Connectivity> {
-    private let variablesQueue = DispatchQueue(label: "eu.exelban.ConnectivityReaderQueue")
-    
     private var httpTask: URLSessionDataTask?
     private var generation: UInt = 0
     
@@ -1002,43 +1008,13 @@ internal class ConnectivityReader: Reader<Network_Connectivity> {
     
     private var wrapper: Network_Connectivity = Network_Connectivity(status: false)
     
-    private var _status: Bool? = nil
-    private var status: Bool? {
-        get { self.variablesQueue.sync { self._status } }
-        set { self.variablesQueue.sync { self._status = newValue } }
-    }
-    
-    private var _timeoutTimer: Timer?
-    private var timeoutTimer: Timer? {
-        get { self.variablesQueue.sync { self._timeoutTimer } }
-        set { self.variablesQueue.sync { self._timeoutTimer = newValue } }
-    }
-    
-    private var _isPinging: Bool = false
-    private var isPinging: Bool {
-        get { self.variablesQueue.sync { self._isPinging } }
-        set { self.variablesQueue.sync { self._isPinging = newValue } }
-    }
-    
+    private var status: Bool? = nil
+    private var timeoutTimer: Timer?
+    private var isPinging: Bool = false
     private var isPreparing: Bool = false
-    
-    private var _latency: Double? = nil
-    private var latency: Double? {
-        get { self.variablesQueue.sync { self._latency } }
-        set { self.variablesQueue.sync { self._latency = newValue } }
-    }
-    
-    private var _previousLatency: Double? = nil
-    private var previousLatency: Double? {
-        get { self.variablesQueue.sync { self._previousLatency } }
-        set { self.variablesQueue.sync { self._previousLatency = newValue } }
-    }
-    
-    private var _jitter: Double? = nil
-    private var jitter: Double? {
-        get { self.variablesQueue.sync { self._jitter } }
-        set { self.variablesQueue.sync { self._jitter = newValue } }
-    }
+    private var latency: Double? = nil
+    private var previousLatency: Double? = nil
+    private var jitter: Double? = nil
     
     var start: DispatchTime? = nil
     

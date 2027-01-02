@@ -110,7 +110,7 @@ public class BarChart: WidgetWrapper {
         var value: [[ColorValue]] = []
         var pressureLevel: RAMPressure = .normal
         var colorZones: colorZones = (0.6, 0.8)
-        self.queue.sync {
+        self.stateLock.withLock {
             value = self._value
             pressureLevel = self._pressureLevel
             colorZones = self._colorZones
@@ -223,7 +223,7 @@ public class BarChart: WidgetWrapper {
     }
     
     public func setValue(_ newValue: [[ColorValue]]) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             let tolerance: CGFloat = 0.01
             let isDifferent = self._value.count != newValue.count || zip(self._value, newValue).contains { row1, row2 in
                 row1.count != row2.count || zip(row1, row2).contains { val1, val2 in
@@ -240,7 +240,7 @@ public class BarChart: WidgetWrapper {
     }
     
     public func setPressure(_ newPressureLevel: RAMPressure) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._pressureLevel != newPressureLevel else { return false }
             self._pressureLevel = newPressureLevel
             return true
@@ -251,7 +251,7 @@ public class BarChart: WidgetWrapper {
     }
     
     public func setColorZones(_ newColorZones: colorZones) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._colorZones != newColorZones else { return false }
             self._colorZones = newColorZones
             return true

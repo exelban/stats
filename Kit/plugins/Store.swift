@@ -15,7 +15,7 @@ public class Store {
     public static let shared = Store()
     private let defaults = UserDefaults.standard
     private var cache: [String: Any] = [:]
-    private let cacheQueue = DispatchQueue(label: "eu.exelban.Stats.Store.cache", attributes: .concurrent)
+    private let cacheLock = NSLock()
     
     public init() {
         self.loadCache()
@@ -27,16 +27,29 @@ public class Store {
         self.cache = domain
     }
     
-    private func getValue<T>(for key: String, type: T.Type) -> T? {
-        return self.cacheQueue.sync {
-            return self.cache[key] as? T
+    public struct Snapshot {
+        fileprivate let cache: [String: Any]
+        
+        public func bool(key: String, defaultValue value: Bool) -> Bool {
+            return self.cache[key] as? Bool ?? value
+        }
+        
+        public func string(key: String, defaultValue value: String) -> String {
+            return self.cache[key] as? String ?? value
         }
     }
     
+    public func snapshot() -> Snapshot {
+        self.cacheLock.withLock { Snapshot(cache: self.cache) }
+    }
+    
+    private func getValue<T>(for key: String, type: T.Type) -> T? {
+        let value = self.cacheLock.withLock { self.cache[key] }
+        return value as? T
+    }
+    
     private func setValue(_ value: Any?, for key: String) {
-        self.cacheQueue.async(flags: .barrier) {
-            self.cache[key] = value
-        }
+        self.cacheLock.withLock { self.cache[key] = value }
         
         if let value = value {
             self.defaults.set(value, forKey: key)
@@ -46,9 +59,8 @@ public class Store {
     }
     
     public func exist(key: String) -> Bool {
-        return self.cacheQueue.sync {
-            self.cache.keys.contains(key) || self.defaults.object(forKey: key) != nil
-        }
+        let exists = self.cacheLock.withLock { self.cache.keys.contains(key) }
+        return exists || self.defaults.object(forKey: key) != nil
     }
     
     public func remove(_ key: String) {
@@ -96,9 +108,7 @@ public class Store {
     }
     
     public func reset() {
-        self.cacheQueue.async(flags: .barrier) {
-            self.cache.removeAll()
-        }
+        self.cacheLock.withLock { self.cache.removeAll() }
         
         self.defaults.dictionaryRepresentation().keys.forEach { key in
             self.defaults.removeObject(forKey: key)
@@ -127,9 +137,7 @@ public class Store {
             }
         }
         
-        self.cacheQueue.async(flags: .barrier) {
-            self.cache = importedDict
-        }
+        self.cacheLock.withLock { self.cache = importedDict }
         
         self.defaults.setPersistentDomain(importedDict, forName: id)
         restartApp(self)

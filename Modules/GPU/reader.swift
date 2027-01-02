@@ -41,7 +41,8 @@ private func maxANEPower(for platform: Platform?) -> Double {
 }
 
 internal class InfoReader: Reader<GPUs> {
-    private var gpus: GPUs = GPUs()
+    private let readLock = NSLock()
+    private var gpus: [GPU_Info] = []
     private var displays: [gpu_s] = []
     private var devices: [device] = []
     
@@ -100,8 +101,18 @@ internal class InfoReader: Reader<GPUs> {
     }
     
     public override func read() {
+        guard self.readLock.try() else { return }
+        let snapshot = self.readGPUs()
+        self.readLock.unlock()
+        
+        if let snapshot {
+            self.callback(snapshot)
+        }
+    }
+    
+    private func readGPUs() -> GPUs? {
         guard let accelerators = fetchIOService(kIOAcceleratorClassName) else {
-            return
+            return nil
         }
         var devices = self.devices
         
@@ -173,43 +184,43 @@ internal class InfoReader: Reader<GPUs> {
                 model = model.removedRegexMatches(pattern: v, replaceWith: "").trimmingCharacters(in: .whitespacesAndNewlines)
             }
             
-            if !self.gpus.list.contains(where: { $0.id == id }) {
-                self.gpus.list.append(GPU_Info(
+            if !self.gpus.contains(where: { $0.id == id }) {
+                self.gpus.append(GPU_Info(
                     id: id,
                     type: type.rawValue,
                     IOClass: IOClass,
                     model: model
                 ))
             }
-            guard let idx = self.gpus.list.firstIndex(where: { $0.id == id }) else {
-                return
+            guard let idx = self.gpus.firstIndex(where: { $0.id == id }) else {
+                return nil
             }
             
             if let agcInfo = accelerator["AGCInfo"] as? [String: Int], let state = agcInfo["poweredOffByAGC"] {
-                self.gpus.list[idx].state = state == 0
+                self.gpus[idx].state = state == 0
             }
             
             if var value = utilization {
                 if value > 100 {
                     value = 100
                 }
-                self.gpus.list[idx].utilization = Double(value)/100
+                self.gpus[idx].utilization = Double(value)/100
             }
             if var value = renderUtilization {
                 if value > 100 {
                     value = 100
                 }
-                self.gpus.list[idx].renderUtilization = Double(value)/100
+                self.gpus[idx].renderUtilization = Double(value)/100
             }
             if var value = tilerUtilization {
                 if value > 100 {
                     value = 100
                 }
-                self.gpus.list[idx].tilerUtilization = Double(value)/100
+                self.gpus[idx].tilerUtilization = Double(value)/100
             }
             if let value = memory {
-                self.gpus.list[idx].memory = Double(value)
-                self.gpus.list[idx].memoryLimit = Double(sysctlByName("iogpu.wired_limit_mb"))
+                self.gpus[idx].memory = Double(value)
+                self.gpus[idx].memoryLimit = Double(sysctlByName("iogpu.wired_limit_mb"))
             }
         }
         
@@ -217,14 +228,14 @@ internal class InfoReader: Reader<GPUs> {
         let anePower = self.readANEPower()
         let aneUtil = anePower.map { min(1.0, max(0.0, $0 / self.aneMaxPower)) }
         let fpsValue = self.readFrames()
-        for i in self.gpus.list.indices where self.gpus.list[i].IOClass.lowercased().contains("agx") {
-            self.gpus.list[i].aneUtilization = aneUtil ?? 0
-            self.gpus.list[i].fps = fpsValue
+        for i in self.gpus.indices where self.gpus[i].IOClass.lowercased().contains("agx") {
+            self.gpus[i].aneUtilization = aneUtil ?? 0
+            self.gpus[i].fps = fpsValue
         }
         #endif
         
-        self.gpus.list.sort{ !$0.state && $1.state }
-        self.callback(self.gpus)
+        self.gpus.sort{ !$0.state && $1.state }
+        return GPUs(self.gpus)
     }
     
     // MARK: - FPS

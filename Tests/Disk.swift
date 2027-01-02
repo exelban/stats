@@ -14,6 +14,15 @@ import XCTest
 @testable import Disk
 
 class DiskTests: XCTestCase {
+    func testConcurrentDriveUpdates() {
+        let disks = Disks()
+        DispatchQueue.concurrentPerform(iterations: 128) { i in
+            disks.append(drive(BSDName: "disk\(i % 16)"))
+        }
+        XCTAssertEqual(disks.count, 16)
+        XCTAssertEqual(Set(disks.map{ $0.BSDName }).count, 16)
+    }
+    
     func testDiskCounterValidation() {
         for value: Any? in [nil, "123", NSNumber(value: true), NSNumber(value: -1), NSNumber(value: 1.5), NSNumber(value: Double.nan), NSNumber(value: Double.infinity)] {
             let activity = ActivityReader.activity(value, previous: 0, elapsed: 1)

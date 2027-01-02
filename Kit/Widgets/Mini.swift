@@ -97,7 +97,7 @@ public class Mini: WidgetWrapper {
         var colorZones: colorZones = (0.6, 0.8)
         var label: String = ""
         var suffix: String = ""
-        self.queue.sync {
+        self.stateLock.withLock {
             value = self._value
             pressureLevel = self._pressureLevel
             colorZones = self._colorZones
@@ -148,7 +148,7 @@ public class Mini: WidgetWrapper {
     }
     
     public func setValue(_ newValue: Double) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._value != newValue else { return false }
             self._value = newValue
             return true
@@ -160,7 +160,7 @@ public class Mini: WidgetWrapper {
     }
     
     public func setPressure(_ newPressureLevel: RAMPressure) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._pressureLevel != newPressureLevel else { return false }
             self._pressureLevel = newPressureLevel
             return true
@@ -176,7 +176,7 @@ public class Mini: WidgetWrapper {
         if let new = newTitle {
             title = new
         }
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._label != title else { return false }
             self._label = title
             return true
@@ -188,7 +188,7 @@ public class Mini: WidgetWrapper {
     }
     
     public func setColorZones(_ newColorZones: colorZones) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._colorZones != newColorZones else { return false }
             self._colorZones = newColorZones
             return true
@@ -200,7 +200,7 @@ public class Mini: WidgetWrapper {
     }
     
     public func setSuffix(_ newSuffix: String) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._suffix != newSuffix else { return false }
             self._suffix = newSuffix
             return true

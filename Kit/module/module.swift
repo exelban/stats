@@ -83,7 +83,12 @@ open class Module {
     public var config: module_c
     
     public var available: Bool = false
-    public var enabled: Bool = false
+    private let enabledLock = NSLock()
+    private var _enabled: Bool = false
+    public var enabled: Bool {
+        get { self.enabledLock.withLock { self._enabled } }
+        set { self.enabledLock.withLock { self._enabled = newValue } }
+    }
     
     public var menuBar: MenuBar
     public var window: Window? = nil

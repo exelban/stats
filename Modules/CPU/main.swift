@@ -213,7 +213,7 @@ public class CPU: Module {
         self.previewView.loadCallback(value)
         self.summaryCallback(value.totalUsage)
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { [self] (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { [self] (w: SWidget) in
             switch w.item {
             case let widget as Mini: widget.setValue(value.totalUsage)
             case let widget as LineChart: widget.setValue(value.totalUsage)

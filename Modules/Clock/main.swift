@@ -62,27 +62,25 @@ public struct Clock_t: Codable {
         Clock_t.formatter(format: format ?? self.format, tz: self.tz, calendarKey: self.calendar).string(from: self.value ?? Date())
     }
     
-    private static let formattersQueue = DispatchQueue(label: "eu.exelban.Stats.Clock.formatters")
+    private static let formattersLock = NSLock()
     private static var formatters: [String: DateFormatter] = [:]
     
     private static func formatter(format: String, tz: String, calendarKey: String) -> DateFormatter {
         let timeZone = TimeZone(from: tz)
         let key = "\(calendarKey)|\(timeZone.identifier)|\(format)"
         
-        return Clock_t.formattersQueue.sync {
-            if let formatter = Clock_t.formatters[key] {
-                return formatter
-            }
-            
-            let formatter = DateFormatter()
-            var calendar = Clock.calendar(from: calendarKey)
-            calendar.timeZone = timeZone
-            formatter.calendar = calendar
-            formatter.dateFormat = format
-            formatter.timeZone = timeZone
-            Clock_t.formatters[key] = formatter
+        if let formatter = Clock_t.formattersLock.withLock({ Clock_t.formatters[key] }) {
             return formatter
         }
+        
+        let formatter = DateFormatter()
+        var calendar = Clock.calendar(from: calendarKey)
+        calendar.timeZone = timeZone
+        formatter.calendar = calendar
+        formatter.dateFormat = format
+        formatter.timeZone = timeZone
+        Clock_t.formattersLock.withLock { Clock_t.formatters[key] = formatter }
+        return formatter
     }
 }
 
@@ -98,20 +96,18 @@ public class Clock: Module {
             return [Clock.local]
         }
         
-        return Clock.listQueue.sync {
-            if let cached = Clock.cachedList, cached.raw == objects {
-                return cached.list
-            }
-            
-            let decoder = JSONDecoder()
-            guard let objectsDecoded = try? decoder.decode(Array.self, from: objects) as [Clock_t] else {
-                return [Clock.local]
-            }
-            Clock.cachedList = (objects, objectsDecoded)
-            return objectsDecoded
+        if let cached = Clock.listLock.withLock({ Clock.cachedList }), cached.raw == objects {
+            return cached.list
         }
+        
+        let decoder = JSONDecoder()
+        guard let objectsDecoded = try? decoder.decode(Array.self, from: objects) as [Clock_t] else {
+            return [Clock.local]
+        }
+        Clock.listLock.withLock { Clock.cachedList = (objects, objectsDecoded) }
+        return objectsDecoded
     }
-    private static let listQueue = DispatchQueue(label: "eu.exelban.Stats.Clock.list")
+    private static let listLock = NSLock()
     private static var cachedList: (raw: Data, list: [Clock_t])? = nil
     
     public init() {
@@ -171,7 +167,7 @@ public class Clock: Module {
             self.portalView.callback(clocks)
         })
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as StackWidget: widget.setValues(widgetList)
             case let widget as DateWidget:

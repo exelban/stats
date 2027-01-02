@@ -76,12 +76,11 @@ class Notifications: NotificationsWrapper {
         }
     }
     
-    internal func usageCallback(_ values: [Sensor_p]) {
-        let sensors = values.filter({ !$0.notificationThreshold.isEmpty })
+    internal func usageCallback(_ values: [Sensor_p], settings: Store.Snapshot) {
         let title = localizedString("Sensor threshold")
         
-        for s in sensors {
-            if let threshold = Double(s.notificationThreshold) {
+        for s in values {
+            if let threshold = Double(s.notificationThreshold(in: settings)) {
                 let subtitle = localizedString("\(localizedString(s.name)): \(s.formattedPopupValue)")
                 self.checkDouble(id: s.key, value: s.value, threshold: threshold, title: title, subtitle: subtitle)
             }

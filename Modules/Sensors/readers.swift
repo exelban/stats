@@ -15,7 +15,8 @@ import Kit
 internal class SensorsReader: Reader<Sensors_List> {
     static let HIDtypes: [SensorType] = [.temperature, .voltage]
     
-    internal var list: Sensors_List = Sensors_List()
+    internal let list: Sensors_List = Sensors_List()
+    private let readLock = NSLock()
     
     private var lastRead: TimeInterval = ProcessInfo.processInfo.systemUptime
     private let firstRead: TimeInterval = ProcessInfo.processInfo.systemUptime
@@ -24,7 +25,6 @@ internal class SensorsReader: Reader<Sensors_List> {
     private var HIDState: Bool {
         Store.shared.bool(key: "Sensors_hid", defaultValue: false)
     }
-    private var unknownSensorsState: Bool = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
     
     private var channels: CFMutableDictionary? = nil
     private var subscription: IOReportSubscriptionRef? = nil
@@ -60,15 +60,12 @@ internal class SensorsReader: Reader<Sensors_List> {
     }
     
     private func updateSensorList(_ transform: ([Sensor_p]) -> [Sensor_p]) {
-        self.list.update { current in
-            let sensors = transform(current)
-            var names: [String: String] = [:]
-            for sensor in sensors where sensor.group != .unknown && names[sensor.key] == nil {
-                names[sensor.key] = sensor.name
-            }
-            SystemStats.shared.setSensorNames(names)
-            return sensors
+        let sensors = self.list.update(transform)
+        var names: [String: String] = [:]
+        for sensor in sensors where sensor.group != .unknown && names[sensor.key] == nil {
+            names[sensor.key] = sensor.name
         }
+        SystemStats.shared.setSensorNames(names)
     }
     
     private func sensors() -> [Sensor_p] {
@@ -156,11 +153,20 @@ internal class SensorsReader: Reader<Sensors_List> {
     }
     
     public override func read() {
+        guard self.readLock.try() else { return }
+        self.readSensors()
+        self.readLock.unlock()
+        
+        self.callback(self.list)
+    }
+    
+    private func readSensors() {
+        let unknownSensorsState = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
         var sensors = self.list.sensors
         
         for i in sensors.indices {
             guard sensors[i].group != .hid && !sensors[i].isComputed else { continue }
-            if !self.unknownSensorsState && sensors[i].group == .unknown { continue }
+            if !unknownSensorsState && sensors[i].group == .unknown { continue }
             
             var newValue = SMC.shared.getValue(sensors[i].key) ?? 0
             if sensors[i].type == .temperature && sensors[i].group == .CPU &&
@@ -281,8 +287,6 @@ internal class SensorsReader: Reader<Sensors_List> {
             }
             return list
         }
-        
-        self.callback(self.list)
     }
     
     private func initCalculatedSensors(_ sensors: [Sensor_p]) -> [Sensor_p] {
@@ -333,10 +337,6 @@ internal class SensorsReader: Reader<Sensors_List> {
             default: return true
             }
         }).sorted { $0.key.lowercased() < $1.key.lowercased() }
-    }
-    
-    public func unknownCallback() {
-        self.unknownSensorsState = Store.shared.bool(key: "Sensors_unknown", defaultValue: false)
     }
 }
 

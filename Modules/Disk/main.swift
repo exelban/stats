@@ -89,11 +89,11 @@ public struct drive: Codable {
 }
 
 public class Disks: Codable, RemoteType, HistoryValues {
-    private var queue: DispatchQueue = DispatchQueue(label: "eu.exelban.Stats.Disk.SynchronizedArray")
+    private let lock = NSLock()
     private var _array: [drive] = []
     public var array: [drive] {
-        get { self.queue.sync { self._array } }
-        set { self.queue.sync { self._array = newValue } }
+        get { self.lock.withLock { self._array } }
+        set { self.lock.withLock { self._array = newValue } }
     }
     
     enum CodingKeys: String, CodingKey {
@@ -115,7 +115,7 @@ public class Disks: Codable, RemoteType, HistoryValues {
     }
     
     public var count: Int {
-        self.queue.sync { self._array.count }
+        self.lock.withLock { self._array.count }
     }
     
     public var historyValues: [String: Double] {
@@ -152,25 +152,27 @@ public class Disks: Codable, RemoteType, HistoryValues {
     }
     
     public func append( _ element: drive) {
-        if !self.array.contains(where: {$0.BSDName == element.BSDName}) {
-            self.array.append(element)
+        self.lock.withLock {
+            if !self._array.contains(where: { $0.BSDName == element.BSDName }) {
+                self._array.append(element)
+            }
         }
     }
     
     public func remove(at index: Int) {
-        self.array.remove(at: index)
+        self.lock.withLock { _ = self._array.remove(at: index) }
     }
     
     public func sort() {
-        self.array.sort{ $1.removable }
+        self.lock.withLock { self._array.sort{ $1.removable } }
     }
     
     func updateFreeSize(_ idx: Int, newValue: Int64) {
-        self.array[idx].free = newValue
+        self.lock.withLock { self._array[idx].free = newValue }
     }
     
     func updateSMARTData(_ idx: Int, smart: smart_t?) {
-        self.array[idx].smart = smart
+        self.lock.withLock { self._array[idx].smart = smart }
     }
     
     public func remote() -> String? {
@@ -324,7 +326,7 @@ public class Disk: Module {
         self.notificationsView.utilizationCallback(d.percentage)
         self.summaryCallback(d.size > 0 ? d.percentage : nil)
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as Mini: widget.setValue(d.percentage)
             case let widget as BarChart: widget.setValue([[ColorValue(d.percentage)]])
@@ -393,7 +395,7 @@ public class Disk: Module {
         
         self.portalView.activityCallback(d)
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as SpeedWidget:
                 widget.setValue(input: d.activity.read, output: d.activity.write)

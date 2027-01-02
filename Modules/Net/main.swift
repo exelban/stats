@@ -276,7 +276,7 @@ public class Network: Module {
             }
         }
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as SpeedWidget: widget.setValue(input: download, output: upload)
             case let widget as NetworkChart: widget.setValue(upload: Double(upload), download: Double(download))
@@ -368,7 +368,7 @@ public class Network: Module {
         self.notificationsView.connectivityCallback(value)
         self.previewView.connectivityCallback(value)
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as DotWidget:
                 let value = value.status ? SColor.secondGreen : SColor.secondRed

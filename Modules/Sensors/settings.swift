@@ -25,7 +25,6 @@ internal class Settings: NSStackView, Settings_v {
     public var HIDcallback: (() -> Void) = {}
     public var unknownCallback: (() -> Void) = {}
     public var setInterval: ((_ value: Int) -> Void) = {_ in }
-    public var selectedHandler: (String) -> Void = {_ in }
     
     private let title: String
     private var list: [Sensor_p] = []
@@ -210,6 +209,6 @@ internal class Settings: NSStackView, Settings_v {
         guard let item = sender.selectedItem, let id = item.representedObject as? String else { return }
         self.selectedSensor = id
         Store.shared.set(key: "\(self.title)_sensor", value: self.selectedSensor)
-        self.selectedHandler(self.selectedSensor)
+        self.callback()
     }
 }

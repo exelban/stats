@@ -156,13 +156,12 @@ private func drawToolTip(_ frame: NSRect, _ point: CGPoint, value: String, subti
 
 public class ChartView: NSView {
     public var id: String = UUID().uuidString
-    fileprivate let stateQueue: DispatchQueue
+    fileprivate let stateLock = NSLock()
     
     fileprivate var animationEnabled: Bool = false
     fileprivate let animationDuration: CFTimeInterval = 0.25
     
-    fileprivate init(frame: NSRect, queueLabel: String) {
-        self.stateQueue = DispatchQueue(label: queueLabel, attributes: .concurrent)
+    public override init(frame: NSRect) {
         super.init(frame: frame)
         self.wantsLayer = true
         self.layerContentsRedrawPolicy = .onSetNeedsDisplay
@@ -170,14 +169,6 @@ public class ChartView: NSView {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-    
-    fileprivate func read<T>(_ block: () -> T) -> T {
-        self.stateQueue.sync(execute: block)
-    }
-    
-    fileprivate func write(_ block: @escaping () -> Void) {
-        self.stateQueue.async(flags: .barrier, execute: block)
     }
     
     fileprivate func displayIfVisible() {
@@ -188,11 +179,11 @@ public class ChartView: NSView {
     }
     
     public func setAnimation(_ enabled: Bool) {
-        self.write { self.animationEnabled = enabled }
+        self.stateLock.withLock { self.animationEnabled = enabled }
     }
     
     fileprivate var animationsAllowed: Bool {
-        self.read { self.animationEnabled } && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        self.stateLock.withLock { self.animationEnabled } && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
     
     fileprivate func onMain(_ block: @escaping () -> Void) {
@@ -397,7 +388,7 @@ public class LineChartView: ChartView {
     private var lastSlideAt: CFTimeInterval = 0
     
     private var tooltipEnabledSnapshot: Bool {
-        self.read { self.isTooltipEnabled }
+        self.stateLock.withLock { self.isTooltipEnabled }
     }
     
     public init(
@@ -418,7 +409,7 @@ public class LineChartView: ChartView {
         self.fixedScale = fixedScale
         self.zeroValue = zeroValue
         
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Line")
+        super.init(frame: frame)
         self.animationEnabled = animation
         
         self.plot.frame = self.bounds
@@ -456,7 +447,7 @@ public class LineChartView: ChartView {
     }
     
     internal func drawChart() {
-        var originalPoints: [DoubleValue?] = []
+        let originalPoints = self.historicalPoints ?? self.history.snapshot()
         var shadowPoints: [DoubleValue?] = []
         var transparent: Bool = true
         var gradientFill: Bool = true
@@ -471,8 +462,7 @@ public class LineChartView: ChartView {
         var scale: Scale = .none
         var fixedScale: Double = 1
         var zeroValue: Double = 0.01
-        self.read {
-            originalPoints = self.historicalPoints ?? self.history.snapshot()
+        self.stateLock.withLock {
             shadowPoints = self.shadowPoints
             transparent = self.transparent
             gradientFill = self.gradientFill
@@ -744,9 +734,10 @@ public class LineChartView: ChartView {
     public func historyUpdated() {
         self.onMain { [weak self] in
             guard let self, self.historicalPoints == nil, self.window?.isVisible ?? false else { return }
-            let state = self.read { (n: self.history.capacity, hasLegend: self.xLegend || self.yLegend) }
-            let dx = state.n > 1 ? self.bounds.width / CGFloat(state.n - 1) : 0
-            guard dx >= 1, !state.hasLegend, !self.stop, self.animationsAllowed else {
+            let n = self.history.capacity
+            let hasLegend = self.stateLock.withLock { self.xLegend || self.yLegend }
+            let dx = n > 1 ? self.bounds.width / CGFloat(n - 1) : 0
+            guard dx >= 1, !hasLegend, !self.stop, self.animationsAllowed else {
                 self.plot.layer?.removeAnimation(forKey: "slide")
                 self.lastSlideAt = 0
                 self.needsDisplay = true
@@ -776,12 +767,15 @@ public class LineChartView: ChartView {
     }
     
     public func setScale(_ newScale: Scale, fixedScale: Double = 1) {
-        guard self.read({ self.scale != newScale || self.fixedScale != fixedScale }) else { return }
-        self.write {
+        let changed = self.stateLock.withLock { () -> Bool in
+            guard self.scale != newScale || self.fixedScale != fixedScale else { return false }
             self.scale = newScale
             self.fixedScale = fixedScale
+            return true
         }
-        self.displayIfVisible()
+        if changed {
+            self.displayIfVisible()
+        }
     }
     
     public func setHistory(_ history: PreviewHistory?, field: String) {
@@ -801,53 +795,52 @@ public class LineChartView: ChartView {
         }
     }
     
+    private func update<T: Equatable>(_ keyPath: ReferenceWritableKeyPath<LineChartView, T>, _ value: T) {
+        let changed = self.stateLock.withLock { () -> Bool in
+            guard self[keyPath: keyPath] != value else { return false }
+            self[keyPath: keyPath] = value
+            return true
+        }
+        if changed {
+            self.displayIfVisible()
+        }
+    }
+    
     public func setColor(_ newColor: NSColor) {
-        guard self.read({ self.color }) != newColor else { return }
-        self.write { self.color = newColor }
-        self.displayIfVisible()
+        self.update(\.color, newColor)
     }
     
     public func setGradientFill(_ newValue: Bool) {
-        guard self.read({ self.gradientFill }) != newValue else { return }
-        self.write { self.gradientFill = newValue }
-        self.displayIfVisible()
+        self.update(\.gradientFill, newValue)
     }
     
     public func setSuffix(_ newSuffix: String) {
-        guard self.read({ self.suffix }) != newSuffix else { return }
-        self.write { self.suffix = newSuffix }
-        self.displayIfVisible()
+        self.update(\.suffix, newSuffix)
     }
     
     public func setTransparent(_ newValue: Bool) {
-        guard self.read({ self.transparent }) != newValue else { return }
-        self.write { self.transparent = newValue }
-        self.displayIfVisible()
+        self.update(\.transparent, newValue)
     }
     
     public func setFlipY(_ newValue: Bool) {
-        guard self.read({ self.flipY }) != newValue else { return }
-        self.write { self.flipY = newValue }
-        self.displayIfVisible()
+        self.update(\.flipY, newValue)
     }
     
     public func setMinMax(_ newValue: Bool) {
-        guard self.read({ self.minMax }) != newValue else { return }
-        self.write { self.minMax = newValue }
-        self.displayIfVisible()
+        self.update(\.minMax, newValue)
     }
     
     public func setToolTipFunc(_ newValue: ((DoubleValue) -> String)?) {
-        self.write { self.toolTipFunc = newValue }
+        self.stateLock.withLock { self.toolTipFunc = newValue }
     }
     
     public func setTooltipEnabled(_ newValue: Bool) {
-        self.write { self.isTooltipEnabled = newValue }
+        self.stateLock.withLock { self.isTooltipEnabled = newValue }
         self.updateTrackingAreas()
     }
     
     public func setLegend(x: Bool, y: Bool) {
-        self.write {
+        self.stateLock.withLock {
             self.xLegend = x
             self.yLegend = y
         }
@@ -885,7 +878,7 @@ public class LineChartView: ChartView {
     public override func mouseDown(with: NSEvent) {
         guard self.tooltipEnabledSnapshot else { return }
         let points = self.historicalPoints ?? self.history.snapshot()
-        self.write { self.shadowPoints = points }
+        self.stateLock.withLock { self.shadowPoints = points }
         self.stop = true
     }
     
@@ -951,7 +944,7 @@ public class NetworkChartView: ChartView {
         self.inChart = LineChartView(frame: inFrame, num: num, color: inColor, scale: scale, fixedScale: fixedScale, zeroValue: 256.0, animation: animation, history: history?.input)
         self.outChart = LineChartView(frame: outFrame, num: num, color: outColor, scale: scale, fixedScale: fixedScale, zeroValue: 256.0, animation: animation, history: history?.output)
         
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Network")
+        super.init(frame: frame)
         
         self.inChart.setMinMax(minMax)
         self.outChart.setMinMax(minMax)
@@ -960,8 +953,8 @@ public class NetworkChartView: ChartView {
         self.outChart.setFlipY(self.reversedOrder)
         
         let tooltip: (DoubleValue) -> String = { [weak self] v in
-            let base: DataSizeBase = self?.read { self?.base ?? .byte } ?? .byte
-            let speedUnit: String = self?.read { self?.speedUnit ?? NetworkSpeedUnitAuto } ?? NetworkSpeedUnitAuto
+            guard let self else { return Units(bytes: Int64(v.value)).getReadableSpeed(base: .byte, unit: NetworkSpeedUnitAuto) }
+            let (base, speedUnit) = self.stateLock.withLock { (self.base, self.speedUnit) }
             return Units(bytes: Int64(v.value)).getReadableSpeed(base: base, unit: speedUnit)
         }
         self.inChart.setToolTipFunc(tooltip)
@@ -976,11 +969,11 @@ public class NetworkChartView: ChartView {
     }
     
     public func setBase(_ newBase: DataSizeBase) {
-        self.write { self.base = newBase }
+        self.stateLock.withLock { self.base = newBase }
     }
     
     public func setSpeedUnit(_ newUnit: String) {
-        self.write { self.speedUnit = newUnit }
+        self.stateLock.withLock { self.speedUnit = newUnit }
     }
     
     public func addValue(upload: Double, download: Double, at date: Date = Date()) {
@@ -1089,7 +1082,7 @@ public class PieChartView: ChartView {
         self.lineCap = lineCap
         self.lineWidth = lineWidth
         
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Pie")
+        super.init(frame: frame)
         self.animationEnabled = animation
         
         self.setAccessibilityElement(true)
@@ -1108,7 +1101,7 @@ public class PieChartView: ChartView {
         var segments: [ColorValue] = []
         var color: NSColor = NSColor.systemBlue
         var lineCap: CGLineCap = .butt
-        self.read {
+        self.stateLock.withLock {
             filled = self.filled
             drawValue = self.drawValue
             nonActiveSegmentColor = self.nonActiveSegmentColor
@@ -1187,7 +1180,7 @@ public class PieChartView: ChartView {
     
     public func setValue(_ value: Double) {
         let sanitized = value.isFinite ? value : 0
-        self.write {
+        self.stateLock.withLock {
             if sanitized > 1 {
                 if sanitized > self.maxValue {
                     self.maxValue = sanitized
@@ -1201,17 +1194,17 @@ public class PieChartView: ChartView {
     }
     
     public func setText(_ value: String) {
-        self.write { self.text = value }
+        self.stateLock.withLock { self.text = value }
         self.displayIfVisible()
     }
     
     public func setSegments(_ segments: [ColorValue]) {
-        self.write { self.segments = segments }
+        self.stateLock.withLock { self.segments = segments }
         self.fadeOrDisplay()
     }
     
     public func setNonActiveSegmentColor(_ newColor: NSColor) {
-        self.write {
+        self.stateLock.withLock {
             guard self.nonActiveSegmentColor != newColor else { return }
             self.nonActiveSegmentColor = newColor
         }
@@ -1227,7 +1220,7 @@ public class TachometerGraphView: ChartView {
         self.filled = filled
         self.segments = segments
         
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Tachometer")
+        super.init(frame: frame)
         self.animationEnabled = animation
     }
     
@@ -1238,7 +1231,7 @@ public class TachometerGraphView: ChartView {
     public override func draw(_ rect: CGRect) {
         var filled: Bool = false
         var segments: [ColorValue] = []
-        self.read {
+        self.stateLock.withLock {
             filled = self.filled
             segments = self.segments
         }
@@ -1278,7 +1271,7 @@ public class TachometerGraphView: ChartView {
     }
     
     internal func setSegments(_ segments: [ColorValue]) {
-        self.write { self.segments = segments }
+        self.stateLock.withLock { self.segments = segments }
         self.fadeOrDisplay()
     }
 }
@@ -1292,7 +1285,7 @@ public class GaugeChartView: ChartView {
         self.segments = segments
         self.title = title
         
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Gauge")
+        super.init(frame: frame)
         self.animationEnabled = animation
         
         self.setAccessibilityElement(true)
@@ -1306,7 +1299,7 @@ public class GaugeChartView: ChartView {
         var segments: [ColorValue] = []
         var activeSegment: Int? = nil
         var title: String? = nil
-        self.read {
+        self.stateLock.withLock {
             segments = self.segments
             activeSegment = self.activeSegment
             title = self.title
@@ -1404,12 +1397,12 @@ public class GaugeChartView: ChartView {
     }
     
     public func setActiveSegment(_ index: Int) {
-        self.write { self.activeSegment = index }
+        self.stateLock.withLock { self.activeSegment = index }
         self.fadeOrDisplay()
     }
     
     public func setTitle(_ value: String) {
-        self.write {
+        self.stateLock.withLock {
             guard self.title != value else { return }
             self.title = value
         }
@@ -1417,7 +1410,7 @@ public class GaugeChartView: ChartView {
     }
     
     public func setSegments(_ segments: [ColorValue]) {
-        self.write { self.segments = segments }
+        self.stateLock.withLock { self.segments = segments }
         self.fadeOrDisplay()
     }
 }
@@ -1427,7 +1420,7 @@ public class ColumnChartView: ChartView {
     private var cursor: CGPoint? = nil
     
     public init(frame: NSRect = NSRect.zero, num: Int, animation: Bool = true) {
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Column")
+        super.init(frame: frame)
         self.animationEnabled = animation
         self.values = Array(repeating: ColorValue(0, color: .controlAccentColor), count: num)
         
@@ -1449,7 +1442,7 @@ public class ColumnChartView: ChartView {
     
     public override func draw(_ dirtyRect: NSRect) {
         var values: [ColorValue] = []
-        self.read {
+        self.stateLock.withLock {
             values = self.values
         }
         
@@ -1508,7 +1501,8 @@ public class ColumnChartView: ChartView {
     }
     
     public func setValues(_ values: [ColorValue]) {
-        self.write { self.values = sanitized(values) }
+        let values = sanitized(values)
+        self.stateLock.withLock { self.values = values }
         self.fadeOrDisplay()
     }
     
@@ -1592,7 +1586,7 @@ public class BatteryChartView: ChartView {
     
     public init(frame: NSRect = .zero, history: BatteryChartData = BatteryChartData()) {
         self.history = history
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Battery")
+        super.init(frame: frame)
         self.dateFormatter.dateFormat = "HH:mm:ss"
     }
     
@@ -1725,7 +1719,7 @@ public class GridChartView: ChartView {
     public init(frame: NSRect = .zero, grid: (rows: Int, columns: Int), history: GridChartData? = nil) {
         self.history = history ?? GridChartData(capacity: grid.rows * grid.columns)
         self.grid = grid
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Grid")
+        super.init(frame: frame)
         
         self.dateFormatter.dateFormat = "HH:mm:ss"
         
@@ -1741,12 +1735,8 @@ public class GridChartView: ChartView {
     }
     
     public override func draw(_ dirtyRect: NSRect) {
-        var grid: (rows: Int, columns: Int) = (0, 0)
-        var values: [DoubleValue?] = []
-        self.read {
-            grid = self.grid
-            values = self.history.snapshot()
-        }
+        let grid = self.grid
+        let values = self.history.snapshot()
         
         let spacing: CGFloat = 2
         let size: CGSize = CGSize(
@@ -1827,7 +1817,7 @@ public class BarChartView: ChartView {
         self.size = size
         self.horizontal = horizontal
         
-        super.init(frame: frame, queueLabel: "eu.exelban.Stats.Charts.Bar")
+        super.init(frame: frame)
         self.animationEnabled = animation
     }
     
@@ -1839,7 +1829,7 @@ public class BarChartView: ChartView {
         var widthHeight: CGFloat? = nil
         var isHorizontal: Bool = false
         var values: [ColorValue] = []
-        self.read {
+        self.stateLock.withLock {
             widthHeight = self.size
             isHorizontal = self.horizontal
             values = self.values
@@ -1887,12 +1877,13 @@ public class BarChartView: ChartView {
     }
     
     public func setValue(_ values: ColorValue) {
-        self.write { self.values = [values] }
+        self.stateLock.withLock { self.values = [values] }
         self.fadeOrDisplay()
     }
     
     public func setValues(_ values: [ColorValue]) {
-        self.write { self.values = sanitized(values) }
+        let values = sanitized(values)
+        self.stateLock.withLock { self.values = values }
         self.fadeOrDisplay()
     }
 }

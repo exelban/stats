@@ -168,7 +168,7 @@ public class RAM: Module {
         self.summaryCallback(value.usage)
         
         let total: Double = value.total == 0 ? 1 : value.total
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as Mini:
                 widget.setValue(value.usage)

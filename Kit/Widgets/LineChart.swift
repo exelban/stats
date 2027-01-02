@@ -148,7 +148,7 @@ public class LineChart: WidgetWrapper {
         
         var value: Double = 0
         var pressureLevel: RAMPressure = .normal
-        self.queue.sync {
+        self.stateLock.withLock {
             value = self._value
             pressureLevel = self._pressureLevel
         }
@@ -251,7 +251,7 @@ public class LineChart: WidgetWrapper {
     }
     
     public func setValue(_ newValue: Double) {
-        self.queue.sync {
+        self.stateLock.withLock {
             self._value = newValue
         }
         self.chart.addValue(newValue)
@@ -261,7 +261,7 @@ public class LineChart: WidgetWrapper {
     }
     
     public func setPressure(_ newPressureLevel: RAMPressure) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self._pressureLevel != newPressureLevel else { return false }
             self._pressureLevel = newPressureLevel
             return true

@@ -80,11 +80,12 @@ public class StackWidget: WidgetWrapper {
         }
         
         self.orderTableView.getList = { [weak self] in
-            self?.values ?? []
+            guard let self else { return [] }
+            return self.stateLock.withLock { self.values }
         }
         self.orderTableView.setList = { [weak self] newList in
             guard let self else { return }
-            self.queue.sync {
+            self.stateLock.withLock {
                 self.values = newList
             }
         }
@@ -102,7 +103,7 @@ public class StackWidget: WidgetWrapper {
         
         var values: [Stack_t] = []
         var mode: StackMode = .auto
-        self.queue.sync {
+        self.stateLock.withLock {
             values = self.values
             mode = self.modeState
         }
@@ -164,7 +165,7 @@ public class StackWidget: WidgetWrapper {
         var monospacedFontState: Bool = false
         var fixedSizeState: Bool = false
         var alignment: NSTextAlignment = .left
-        self.queue.sync {
+        self.stateLock.withLock {
             monospacedFontState = self.monospacedFontState
             fixedSizeState = self.fixedSizeState
             alignment = self.alignment
@@ -199,7 +200,7 @@ public class StackWidget: WidgetWrapper {
         var monospacedFontState: Bool = false
         var fixedSizeState: Bool = false
         var alignment: NSTextAlignment = .left
-        self.queue.sync {
+        self.stateLock.withLock {
             monospacedFontState = self.monospacedFontState
             fixedSizeState = self.fixedSizeState
             alignment = self.alignment
@@ -248,24 +249,26 @@ public class StackWidget: WidgetWrapper {
         DispatchQueue.main.async(execute: {
             var tableNeedsToBeUpdated: Bool = false
             
-            self.queue.sync {
-                values.forEach { (p: Stack_t) in
-                    if let idx = self.values.firstIndex(where: { $0.key == p.key }) {
-                        if self.values[idx].label != p.label {
-                            tableNeedsToBeUpdated = true
-                        }
-                        self.values[idx] = p
-                        return
+            var current = self.stateLock.withLock { self.values }
+            values.forEach { (p: Stack_t) in
+                if let idx = current.firstIndex(where: { $0.key == p.key }) {
+                    if current[idx].label != p.label {
+                        tableNeedsToBeUpdated = true
                     }
-                    tableNeedsToBeUpdated = true
-                    self.values.append(p)
+                    current[idx] = p
+                    return
                 }
-                
-                let diff = self.values.filter({ v in values.contains(where: { $0.key == v.key }) })
-                if diff.count != self.values.count {
-                    tableNeedsToBeUpdated = true
-                }
-                self.values = diff.sorted(by: { $0.index < $1.index })
+                tableNeedsToBeUpdated = true
+                current.append(p)
+            }
+            
+            let diff = current.filter({ v in values.contains(where: { $0.key == v.key }) })
+            if diff.count != current.count {
+                tableNeedsToBeUpdated = true
+            }
+            let sorted = diff.map{ (item: $0, index: $0.index) }.sorted{ $0.index < $1.index }.map{ $0.item }
+            self.stateLock.withLock {
+                self.values = sorted
             }
             
             if tableNeedsToBeUpdated {
@@ -311,7 +314,7 @@ public class StackWidget: WidgetWrapper {
     
     @objc private func changeDisplayMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        self.queue.sync {
+        self.stateLock.withLock {
             self.modeState = StackMode(rawValue: key) ?? .auto
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_mode", value: key)
@@ -320,7 +323,7 @@ public class StackWidget: WidgetWrapper {
     
     @objc private func toggleSize(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.fixedSizeState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_size", value: self.fixedSizeState)
@@ -329,7 +332,7 @@ public class StackWidget: WidgetWrapper {
     
     @objc private func toggleMonospacedFont(_ sender: NSControl) {
         let state = controlState(sender)
-        self.queue.sync {
+        self.stateLock.withLock {
             self.monospacedFontState = state
         }
         Store.shared.set(key: "\(self.title)_\(self.type.rawValue)_monospacedFont", value: self.monospacedFontState)
@@ -339,7 +342,7 @@ public class StackWidget: WidgetWrapper {
     @objc private func toggleAlignment(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
         if let newAlignment = Alignments.first(where: { $0.key == key }) {
-            self.queue.sync {
+            self.stateLock.withLock {
                 self.alignmentState = newAlignment.key
             }
         }

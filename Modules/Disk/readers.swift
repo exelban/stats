@@ -52,18 +52,24 @@ internal class CapacityReader: Reader<Disks> {
     private var purgableSpace: [URL: (Date, Int64)] = [:]
     
     public override func read() {
+        if let list = self.readDisks() {
+            self.callback(list)
+        }
+    }
+    
+    private func readDisks() -> Disks? {
         self.readLock.lock()
         defer { self.readLock.unlock() }
         
         let keys: [URLResourceKey] = [.volumeNameKey]
         let removableState = Store.shared.bool(key: "Disk_removable", defaultValue: false)
         guard let paths = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) else {
-            return
+            return nil
         }
         
         guard let session = DASessionCreate(kCFAllocatorDefault) else {
             error("cannot create main DASessionCreate()", log: self.log)
-            return
+            return nil
         }
         
         var active: [String] = []
@@ -117,8 +123,7 @@ internal class CapacityReader: Reader<Disks> {
             }
         }
         
-        self.callback(Disks(self.list.array))
-        
+        return Disks(self.list.array)
     }
     private func diskSpaceInBytes(_ path: URL, fileSystem: String) -> (total: Int64, free: Int64) {
         var path = path
@@ -173,6 +178,8 @@ internal class CapacityReader: Reader<Disks> {
 internal class ActivityReader: Reader<Disks> {
     private var list: Disks = Disks()
     private let readLock = NSLock()
+    private let resetLock = NSLock()
+    private var resetPending = false
     private var samples: [UInt64: (read: UInt64?, write: UInt64?, time: UInt64)] = [:]
     
     override func setup() {
@@ -195,14 +202,24 @@ internal class ActivityReader: Reader<Disks> {
     }
     
     @objc private func reset() {
-        self.readLock.lock()
-        defer { self.readLock.unlock() }
-        self.samples.removeAll()
+        self.resetLock.withLock { self.resetPending = true }
     }
     
     public override func read() {
+        let list = self.readActivity()
+        self.callback(list)
+    }
+    
+    private func readActivity() -> Disks {
         self.readLock.lock()
         defer { self.readLock.unlock() }
+        
+        self.resetLock.withLock {
+            if self.resetPending {
+                self.samples.removeAll()
+                self.resetPending = false
+            }
+        }
         
         let keys: [URLResourceKey] = [.volumeNameKey]
         let removableState = Store.shared.bool(key: "Disk_removable", defaultValue: false)
@@ -218,8 +235,7 @@ internal class ActivityReader: Reader<Disks> {
             }
             
             self.list = list
-            self.callback(list)
-            return
+            return list
         }
         
         let list = Disks()
@@ -249,7 +265,7 @@ internal class ActivityReader: Reader<Disks> {
         list.sort()
         self.samples = self.samples.filter { values[$0.key] != nil }
         self.list = list
-        self.callback(list)
+        return list
     }
     
     private func driverActivity(_ id: UInt64, _ driver: io_registry_entry_t) -> stats {
@@ -433,12 +449,12 @@ struct io {
 }
 
 public class ProcessReader: Reader<[Disk_process]> {
-    private let queue = DispatchQueue(label: "eu.exelban.Disk.processReader")
+    private let listLock = NSLock()
     
     private var _list: [Int32: io] = [:]
     private var list: [Int32: io] {
-        get { self.queue.sync { self._list } }
-        set { self.queue.sync { self._list = newValue } }
+        get { self.listLock.withLock { self._list } }
+        set { self.listLock.withLock { self._list = newValue } }
     }
     
     private var numberOfProcesses: Int {
@@ -525,20 +541,26 @@ internal class SMARTReader: Reader<Disks> {
     }
     
     public override func read() {
+        if let list = self.readDisks() {
+            self.callback(list)
+        }
+    }
+    
+    private func readDisks() -> Disks? {
         self.readLock.lock()
         defer { self.readLock.unlock() }
         
-        guard self.SMART else { return }
+        guard self.SMART else { return nil }
         
         let keys: [URLResourceKey] = [.volumeNameKey]
         let removableState = Store.shared.bool(key: "Disk_removable", defaultValue: false)
         guard let paths = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) else {
-            return
+            return nil
         }
         
         guard let session = DASessionCreate(kCFAllocatorDefault) else {
             error("cannot create a DASessionCreate()", log: self.log)
-            return
+            return nil
         }
         
         var active: [String] = []
@@ -581,7 +603,7 @@ internal class SMARTReader: Reader<Disks> {
             }
         }
         
-        self.callback(Disks(self.list.array))
+        return Disks(self.list.array)
     }
     
     private func getSMARTDetails(for BSDName: String) -> smart_t? {

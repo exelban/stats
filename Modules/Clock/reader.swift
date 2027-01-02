@@ -15,14 +15,8 @@ import Kit
 internal class ClockReader: Reader<Date> {
     private let title: String = ModuleType.clock.stringValue
     
-    private let queue = DispatchQueue(label: "eu.exelban.Stats.Clock.ntp.sync", qos: .default)
     private let requestQueue = DispatchQueue(label: "eu.exelban.Stats.Clock.ntp.request", qos: .utility)
-    private var _offset: TimeInterval = 0
-    private var offset: TimeInterval {
-        get { self.queue.sync { self._offset } }
-        set { self.queue.sync { self._offset = newValue } }
-    }
-    private var now: Date { Date().addingTimeInterval(self.offset) }
+    private var now: Date { Date().addingTimeInterval(self.alignOffset) }
     
     private var ntpSync: Bool {
         get { Store.shared.bool(key: "\(self.title)_ntpSync", defaultValue: false) }
@@ -51,7 +45,7 @@ internal class ClockReader: Reader<Date> {
     
     private func syncWithNTP() {
         guard self.ntpSync else {
-            self.offset = 0
+            self.alignOffset = 0
             return
         }
         
@@ -60,7 +54,6 @@ internal class ClockReader: Reader<Date> {
             guard let self else { return }
             guard let serverDate = self.requestTime(server: server) else { return }
             let newOffset = serverDate.timeIntervalSince(Date())
-            self.offset = newOffset
             self.alignOffset = newOffset
         }
     }

@@ -143,7 +143,7 @@ public class Battery: Module {
         self.notificationsView.usageCallback(value)
         self.summaryCallback(value.level)
         
-        self.menuBar.widgets.filter{ $0.isActive }.forEach { (w: SWidget) in
+        self.menuBar.activeWidgets.forEach { (w: SWidget) in
             switch w.item {
             case let widget as Mini:
                 widget.setValue(abs(value.level))

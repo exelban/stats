@@ -11,9 +11,61 @@
 
 import XCTest
 import Cocoa
-import Kit
+
+@testable import Kit
 
 class KitTests: XCTestCase {
+    func testRepeaterRestartRunsOutsideSchedulingQueue() {
+        let queue = DispatchQueue(label: "test.repeater")
+        let key = DispatchSpecificKey<Bool>()
+        queue.setSpecific(key: key, value: true)
+        let updated = self.expectation(description: "Immediate refresh on restart")
+        let timer = Repeater(seconds: 60) {
+            XCTAssertNil(DispatchQueue.getSpecific(key: key))
+            updated.fulfill()
+        }
+        
+        queue.sync {
+            timer.start()
+            timer.reset(seconds: 60, restart: true)
+        }
+        self.wait(for: [updated], timeout: 2)
+        timer.pause()
+    }
+    
+    func testStoreSnapshotPreservesPreferencesUntilNextRead() {
+        let store = Store()
+        let key = UUID().uuidString
+        defer { store.remove(key) }
+        
+        store.set(key: key, value: true)
+        let settings = store.snapshot()
+        store.set(key: key, value: false)
+        
+        XCTAssertTrue(settings.bool(key: key, defaultValue: false))
+        XCTAssertFalse(store.snapshot().bool(key: key, defaultValue: true))
+    }
+    
+    func testStoreConcurrentUpdates() {
+        let store = Store()
+        let prefix = UUID().uuidString
+        let group = DispatchGroup()
+        for i in 0..<8 {
+            DispatchQueue.global().async(group: group) {
+                let key = "\(prefix)_\(i)"
+                defer { store.remove(key) }
+                for value in 0..<100 {
+                    store.set(key: key, value: value)
+                    XCTAssertEqual(store.int(key: key, defaultValue: -1), value)
+                    XCTAssertTrue(store.exist(key: key))
+                    store.remove(key)
+                    XCTAssertFalse(store.exist(key: key))
+                }
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+    }
+    
     func testIsNewestVersion_release() throws {
         XCTAssertFalse(isNewestVersion(currentVersion: "v2.11.0", latestVersion: "v2.11.0"))
         XCTAssertTrue(isNewestVersion(currentVersion: "v2.11.0", latestVersion: "v2.11.1"))

@@ -53,7 +53,7 @@ public class DateWidget: WidgetWrapper {
         
         var day: String = ""
         var weekday: String = ""
-        self.queue.sync {
+        self.stateLock.withLock {
             day = self.day
             weekday = self.weekday
         }
@@ -115,7 +115,7 @@ public class DateWidget: WidgetWrapper {
     }
     
     public func setValue(day: String, weekday: String) {
-        let updated = self.queue.sync { () -> Bool in
+        let updated = self.stateLock.withLock { () -> Bool in
             guard self.day != day || self.weekday != weekday else { return false }
             self.day = day
             self.weekday = weekday
